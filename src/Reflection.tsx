@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { PlacedCard } from './MandalaField'
-import { AREAS, REACTIONS, TRIANGLE_SPOTS, comparisonAngles, hitokoto, placeOf } from './guide'
+import { AREAS, REACTIONS, TRIANGLE_SPOTS, comparisonAngles, comparisonLabelPosition, hitokoto, placeOf } from './guide'
 import type { Comparison, Guide, Notes, Reaction, ReactionKey, Theme } from './guide'
 import { SavedResult, loadImage, saveCanvas, today } from './save'
 import type { Saved } from './save'
@@ -34,7 +34,7 @@ function wordsAt(cards: PlacedCard[], spot: typeof TRIANGLE_SPOTS[number]) {
 }
 
 function drawComparisonGuide(ctx: CanvasRenderingContext2D, comparison: Comparison, labelsOnly = false) {
-  const center = 600, inner = 168, outer = 564, labelRadius = 564
+  const center = 600, inner = 168, outer = 564
   const geometry = comparisonAngles(comparison.count)
   ctx.save()
   if (!labelsOnly) {
@@ -50,13 +50,22 @@ function drawComparisonGuide(ctx: CanvasRenderingContext2D, comparison: Comparis
     return
   }
   ctx.setLineDash([]); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-  ctx.font = `${comparison.count > 8 ? 20 : comparison.count > 5 ? 23 : 27}px ${font}`
+  const fontSize = comparison.count > 8 ? 20 : comparison.count > 5 ? 23 : 27
+  ctx.font = `${fontSize}px ${font}`
   geometry.centers.forEach((angle, index) => {
-    const label = (comparison.labels[index]?.trim() || `領域${index + 1}`).slice(0, 12)
-    const x = center + Math.cos(angle) * labelRadius, y = center + Math.sin(angle) * labelRadius
-    const width = ctx.measureText(label).width + 28, height = comparison.count > 8 ? 34 : 40
-    ctx.fillStyle = '#FFFDF8E8'; ctx.beginPath(); ctx.roundRect(x - width / 2, y - height / 2, width, height, height / 2); ctx.fill()
-    ctx.fillStyle = INK_SOFT; ctx.fillText(label, x, y)
+    const label = comparison.labels[index]?.trim() || `領域${index + 1}`
+    const rows = lines(ctx, label, 188)
+    const lineHeight = fontSize * 1.35
+    const width = Math.max(...rows.map(row => ctx.measureText(row).width)) + 28
+    const height = rows.length * lineHeight + 8
+    const { x, y } = comparisonLabelPosition(angle)
+    const left = x * (1200 - width), top = y * (1200 - height)
+    ctx.fillStyle = '#FFFDF8E8'; ctx.beginPath()
+    ctx.roundRect(left, top, width, height, 16); ctx.fill()
+    ctx.fillStyle = INK_SOFT
+    rows.forEach((row, rowIndex) => {
+      ctx.fillText(row, left + width / 2, top + 4 + (rowIndex + .5) * lineHeight)
+    })
   })
   ctx.font = `24px ${font}`
   const commonWidth = ctx.measureText('共通').width + 26

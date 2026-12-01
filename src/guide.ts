@@ -57,6 +57,10 @@ export function comparisonAngles(count: number) {
   }
 }
 
+export function comparisonLabelPosition(angle: number) {
+  return { x: .5 + Math.cos(angle) * .47, y: .5 + Math.sin(angle) * .47 }
+}
+
 export function comparisonPlace(comparison: Comparison, card: { x: number; y: number }) {
   if (Math.hypot(card.x - .5, card.y - .5) < .14) return '共通'
   const { count } = comparison

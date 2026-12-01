@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction, PointerEvent } from 'react'
 import type { Keyword } from './palette'
-import { GUIDES, GUIDE_TEXT, TRIANGLE_SPOTS, comparisonAngles, normalizeComparison } from './guide'
+import { GUIDES, GUIDE_TEXT, TRIANGLE_SPOTS, comparisonAngles, comparisonLabelPosition, normalizeComparison } from './guide'
 import type { Comparison, Guide, Theme } from './guide'
 import Steps from './Steps'
 
@@ -54,9 +54,13 @@ function FieldGuide({ guide, comparison }: { guide: Guide; comparison: Compariso
 function ComparisonLabels({ comparison }: { comparison: Comparison }) {
   const geometry = comparisonAngles(comparison.count)
   return <div className="comparison-field-labels" aria-hidden="true">
-    {geometry.centers.map((angle, index) => <span key={index} style={{
-      left: `${50 + Math.cos(angle) * 47}%`, top: `${50 + Math.sin(angle) * 47}%`
-    }}>{(comparison.labels[index]?.trim() || String(index + 1)).slice(0, 12)}</span>)}
+    {geometry.centers.map((angle, index) => {
+      const { x, y } = comparisonLabelPosition(angle)
+      return <span key={index} style={{
+        left: `${x * 100}%`, top: `${y * 100}%`,
+        translate: `${-x * 100}% ${-y * 100}%`,
+      }}>{comparison.labels[index]?.trim() || String(index + 1)}</span>
+    })}
     <span className="comparison-common-label" style={{ left: '50%', top: '38%' }}>共通</span>
   </div>
 }
