@@ -9,6 +9,8 @@ import Reflection from './Reflection'
 import MandalaMaker, { emptyMaker } from './MandalaMaker'
 import type { Maker } from './MandalaMaker'
 import type { Preset } from './omakase'
+import { createMakerHistory, editMaker, emptyShuffle, undoMaker } from './makerHistory'
+import type { MakerEdit } from './makerHistory'
 import type { PlacedCard } from './MandalaField'
 import { GUIDES, THEMES, emptyComparison, emptyNotes, normalizeComparison } from './guide'
 import type { Comparison, Guide, Notes, Theme } from './guide'
@@ -68,8 +70,25 @@ export default function App() {
   const [cards, setCards] = useState<PlacedCard[]>(draft.cards ?? [])
   const [picked, setPicked] = useState<string[]>((draft.picked ?? []).filter(id => KEYWORDS.has(id)))
   const [open, setOpen] = useState<string[]>(draft.open ?? [])
-  const [maker, setMaker] = useState<Maker>(draft.maker?.layers ? draft.maker : emptyMaker())
-  const [presets, setPresets] = useState<Preset[]>([])
+  const [makerHistory, setMakerHistory] = useState(() => createMakerHistory(draft.maker?.layers ? draft.maker : emptyMaker()))
+  const { maker, shuffle, presets } = makerHistory.current
+  function applyMaker(next: Maker, edit?: MakerEdit) {
+    setMakerHistory(previous => editMaker(previous, next, edit))
+  }
+  function openMakerFromColors() {
+    const nextPresets = presetsFrom(cards)
+    setMakerHistory(previous => {
+      const { maker, shuffle } = previous.current
+      const blank = emptyMaker()
+      const nextShuffle = shuffle.list.length ? emptyShuffle() : shuffle
+      // Entering with colors on an untouched canvas doesn't need an undo step.
+      if (!maker.layers.length && maker.bg === blank.bg && maker.nextId === blank.nextId && nextShuffle === shuffle) {
+        return { ...previous, current: { ...previous.current, presets: nextPresets }, group: undefined }
+      }
+      return editMaker(previous, blank, { shuffle: nextShuffle, presets: nextPresets })
+    })
+    setScreen('make')
+  }
   const [confirmFresh, setConfirmFresh] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
   const initialRender = useRef(true)
@@ -97,7 +116,10 @@ export default function App() {
   const hasProgress = cards.length > 0 || picked.length > 0 || hasNotes(notes)
 
   function enter(room: RoomId) {
-    if (room === 'make') { setPresets([]); setScreen('make') } else if (hasProgress) { setConfirmFresh(true); window.scrollTo({ top: 0 }) } else startFresh()
+    if (room === 'make') {
+      setMakerHistory(previous => ({ ...previous, current: { ...previous.current, presets: [] }, group: undefined }))
+      setScreen('make')
+    } else if (hasProgress) { setConfirmFresh(true); window.scrollTo({ top: 0 }) } else startFresh()
   }
 
   function startFresh() {
@@ -152,8 +174,9 @@ export default function App() {
         </button>} />
       : screen === 'creator' ? <CreatorRoom onHome={goHome} />
       : screen === 'reflection' ? <Reflection cards={cards} artwork={artwork} guide={guide} comparison={comparison} theme={theme} notes={notes} onNotes={setNotes} showWords={showWords} onShowWords={setShowWords} onBack={() => setScreen('field')} onHome={goHome}
-        onMake={() => { setPresets(presetsFrom(cards)); setMaker(emptyMaker()); setScreen('make') }} /> : screen === 'make'
-        ? <MandalaMaker maker={maker} onMaker={setMaker} presets={presets} heading={heading} onHome={goHome} /> : screen === 'field' ? <MandalaField guide={guide} onGuide={setGuide} comparison={comparison} onComparison={setComparison} theme={theme} onComplete={() => setScreen('reflection')} artwork={artwork} cards={cards} setCards={setCards} onAdd={() => setScreen('pick')} /> : screen === 'theme' ? <section className="selection" aria-labelledby="theme-title">
+        onMake={openMakerFromColors} /> : screen === 'make'
+        ? <MandalaMaker maker={maker} onMaker={applyMaker} presets={presets} shuffle={shuffle}
+          canUndo={makerHistory.past.length > 0} onUndo={() => setMakerHistory(undoMaker)} heading={heading} onHome={goHome} /> : screen === 'field' ? <MandalaField guide={guide} onGuide={setGuide} comparison={comparison} onComparison={setComparison} theme={theme} onComplete={() => setScreen('reflection')} artwork={artwork} cards={cards} setCards={setCards} onAdd={() => setScreen('pick')} /> : screen === 'theme' ? <section className="selection" aria-labelledby="theme-title">
         <nav className="selection-nav" aria-label="画面の移動">
           <button className="back-button" type="button" onClick={() => setScreen(cards.length ? 'field' : 'home')}>
             ← {cards.length ? '配置に戻る' : 'トップへ戻る'}
