@@ -9,6 +9,11 @@ import Reflection from './Reflection'
 import MandalaMaker, { emptyMaker } from './MandalaMaker'
 import type { Maker } from './MandalaMaker'
 import type { Preset } from './omakase'
+import { createMakerHistory, editMaker, emptyShuffle, undoMaker } from './makerHistory'
+import type { MakerEdit } from './makerHistory'
+import MakerShelf from './MakerShelf'
+import { loadMakerShelf, removeShelfWork, snapshotWork } from './makerShelf'
+import type { MakerShelfState } from './makerShelf'
 import type { PlacedCard } from './MandalaField'
 import { GUIDES, THEMES, emptyComparison, emptyNotes, normalizeComparison } from './guide'
 import type { Comparison, Guide, Notes, Theme } from './guide'
@@ -25,6 +30,7 @@ const DRAFT_KEY = 'mandala-palette:draft'
 interface Draft {
   screen: Screen; themeId: string | null; themeLabel?: string; guide: Guide; cards: PlacedCard[]; picked: string[]
   open: string[]; notes: Notes; showWords: boolean; maker: Maker; comparison: Comparison
+  makerShelf?: MakerShelfState; makerPresets?: Preset[]
 }
 function loadDraft(): Partial<Draft> {
   try { return JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}') as Partial<Draft> } catch { return {} }
@@ -68,8 +74,93 @@ export default function App() {
   const [cards, setCards] = useState<PlacedCard[]>(draft.cards ?? [])
   const [picked, setPicked] = useState<string[]>((draft.picked ?? []).filter(id => KEYWORDS.has(id)))
   const [open, setOpen] = useState<string[]>(draft.open ?? [])
-  const [maker, setMaker] = useState<Maker>(draft.maker?.layers ? draft.maker : emptyMaker())
-  const [presets, setPresets] = useState<Preset[]>([])
+  const [shelf, setShelf] = useState(() => loadMakerShelf(draft.makerShelf))
+  const [shelfError, setShelfError] = useState('')
+  const [shelfNotice, setShelfNotice] = useState('')
+  const [workRevision, setWorkRevision] = useState(0)
+  const handoffLinks = useRef(new Map<Maker, number>())
+  const [makerHistory, setMakerHistory] = useState(() => {
+    const active = shelf.works.find(work => work.id === shelf.activeId)
+    const history = createMakerHistory(draft.maker?.layers ? draft.maker : active?.maker ?? emptyMaker())
+    history.current.presets = draft.makerPresets ?? active?.presets ?? []
+    return history
+  })
+  const { maker, shuffle, presets } = makerHistory.current
+  const canStoreMaker = maker.layers.length > 0 || maker.bg.toLowerCase() !== emptyMaker().bg.toLowerCase()
+  function applyMaker(next: Maker, edit?: MakerEdit) {
+    setMakerHistory(previous => editMaker(previous, next, edit))
+  }
+
+  function storeInShelf() {
+    if (!canStoreMaker) return
+    const nextShelf = snapshotWork(shelf, maker, presets, true)
+    if (writeDraft(maker, presets, nextShelf, 'make')) {
+      setShelf(nextShelf)
+      setShelfNotice(`作品 ${nextShelf.activeId} を棚に置きました。`)
+    }
+  }
+
+  function switchShelfWork(id: number | null) {
+    if (id !== null && id === shelf.activeId) return
+    const saved = snapshotWork(shelf, maker, presets, canStoreMaker)
+    const work = id === null ? undefined : saved.works.find(item => item.id === id)
+    if (id !== null && !work) return
+    const nextShelf = { ...saved, activeId: id }
+    const nextMaker = work?.maker ?? emptyMaker()
+    const nextPresets = work?.presets ?? []
+    if (!writeDraft(nextMaker, nextPresets, nextShelf, 'make')) return
+    const nextHistory = createMakerHistory(nextMaker)
+    nextHistory.current.presets = nextPresets
+    setMakerHistory(nextHistory)
+    setShelf(nextShelf)
+    setShelfNotice(work ? `作品 ${work.id} の続きを開きました。` : '新しい一枚を開きました。')
+    setWorkRevision(previous => previous + 1)
+    handoffLinks.current.clear()
+  }
+
+  function deleteFromShelf(id: number) {
+    const nextShelf = removeShelfWork(snapshotWork(shelf, maker, presets, false), id)
+    if (!writeDraft(maker, presets, nextShelf, 'make')) return false
+    setShelf(nextShelf)
+    setShelfNotice(`作品 ${id} を棚から削除しました。`)
+    return true
+  }
+
+  function undoMakerEdit() {
+    const previous = undoMaker(makerHistory)
+    if (previous === makerHistory) return
+    const restoredId = handoffLinks.current.get(previous.current.maker)
+    if (restoredId !== undefined && restoredId !== shelf.activeId && shelf.works.some(work => work.id === restoredId)) {
+      const nextShelf = { ...snapshotWork(shelf, maker, presets, false), activeId: restoredId }
+      const restored = snapshotWork(nextShelf, previous.current.maker, previous.current.presets, false)
+      if (!writeDraft(previous.current.maker, previous.current.presets, restored, 'make')) return
+      setShelf(restored)
+      setShelfNotice(`作りかけの作品 ${restoredId} に戻りました。`)
+    }
+    setMakerHistory(previous)
+  }
+
+  function openMakerFromColors() {
+    const nextPresets = presetsFrom(cards)
+    const blank = emptyMaker()
+    const nextShuffle = shuffle.list.length ? emptyShuffle() : shuffle
+    const stashed = snapshotWork(shelf, maker, presets, canStoreMaker)
+    const nextShelf = { ...stashed, activeId: null }
+    if (stashed.activeId !== null && !writeDraft(blank, nextPresets, nextShelf, 'make')) return
+    if (stashed.activeId !== null) {
+      setShelf(nextShelf)
+      handoffLinks.current.set(maker, stashed.activeId)
+      setShelfNotice(`前の作りかけは作品 ${stashed.activeId} として棚に残しました。`)
+    }
+    setMakerHistory(previous => {
+      // Entering with colors on an untouched canvas doesn't need an undo step.
+      if (!maker.layers.length && maker.bg === blank.bg && maker.nextId === blank.nextId && nextShuffle === shuffle) {
+        return { ...previous, current: { ...previous.current, presets: nextPresets }, group: undefined }
+      }
+      return editMaker(previous, blank, { shuffle: nextShuffle, presets: nextPresets })
+    })
+    setScreen('make')
+  }
   const [confirmFresh, setConfirmFresh] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
   const initialRender = useRef(true)
@@ -87,17 +178,30 @@ export default function App() {
     if (next !== window.location.hash) history.replaceState(null, '', `${location.pathname}${location.search}${next}`)
   }, [screen])
 
-  useEffect(() => {
-    const savedScreen = screen === 'creator' ? resumeScreen ?? 'home' : screen === 'home' ? resumeScreen ?? 'home' : screen
+  function writeDraft(nextMaker: Maker, nextPresets: Preset[], nextShelf: MakerShelfState, nextScreen?: Screen) {
+    const savedScreen = nextScreen ?? (screen === 'creator' || screen === 'home' ? resumeScreen ?? 'home' : screen)
     const saved: Draft = { screen: savedScreen, themeId: theme?.id ?? null, themeLabel: theme?.id === 'custom' ? theme.label : undefined,
-      guide, cards, picked, open, notes, showWords, maker, comparison }
-    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(saved)) } catch { /* storage may be unavailable; the app still works */ }
-  }, [screen, resumeScreen, theme, guide, cards, picked, open, notes, showWords, maker, comparison])
+      guide, cards, picked, open, notes, showWords, maker: nextMaker, makerPresets: nextPresets, makerShelf: nextShelf, comparison }
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(saved))
+      setShelfError('')
+      return true
+    } catch {
+      setShelfError('このブラウザに保存できませんでした。今の作品は開いたままです。ページを閉じる前に、画像として保存するか、棚の不要な作品を削除してください。')
+      return false
+    }
+  }
+
+  useEffect(() => {
+    writeDraft(maker, presets, snapshotWork(shelf, maker, presets, false))
+  }, [screen, resumeScreen, theme, guide, cards, picked, open, notes, showWords, maker, presets, shelf, comparison])
 
   const hasProgress = cards.length > 0 || picked.length > 0 || hasNotes(notes)
 
   function enter(room: RoomId) {
-    if (room === 'make') { setPresets([]); setScreen('make') } else if (hasProgress) { setConfirmFresh(true); window.scrollTo({ top: 0 }) } else startFresh()
+    if (room === 'make') {
+      setScreen('make')
+    } else if (hasProgress) { setConfirmFresh(true); window.scrollTo({ top: 0 }) } else startFresh()
   }
 
   function startFresh() {
@@ -138,6 +242,7 @@ export default function App() {
   return (
     <main className="page">
       <header><button type="button" className="brand brand-home" aria-label="曼荼羅palette：トップへ戻る" onClick={goHome}>曼荼羅<span>palette</span></button></header>
+      {screen === 'reflection' && shelfError && <p role="alert" className="maker-shelf-error">{shelfError}</p>}
       {screen === 'home' ? <Home heading={heading} logo={logo} tour={`${import.meta.env.BASE_URL}assets/tour/`} onEnter={enter} onCreator={() => setScreen('creator')}
         notice={confirmFresh ? <div className="confirm-fresh" role="alertdialog" aria-labelledby="confirm-fresh-text">
           <p id="confirm-fresh-text" className="lead">前回の途中の作品があります。</p>
@@ -152,8 +257,12 @@ export default function App() {
         </button>} />
       : screen === 'creator' ? <CreatorRoom onHome={goHome} />
       : screen === 'reflection' ? <Reflection cards={cards} artwork={artwork} guide={guide} comparison={comparison} theme={theme} notes={notes} onNotes={setNotes} showWords={showWords} onShowWords={setShowWords} onBack={() => setScreen('field')} onHome={goHome}
-        onMake={() => { setPresets(presetsFrom(cards)); setMaker(emptyMaker()); setScreen('make') }} /> : screen === 'make'
-        ? <MandalaMaker maker={maker} onMaker={setMaker} presets={presets} heading={heading} onHome={goHome} /> : screen === 'field' ? <MandalaField guide={guide} onGuide={setGuide} comparison={comparison} onComparison={setComparison} theme={theme} onComplete={() => setScreen('reflection')} artwork={artwork} cards={cards} setCards={setCards} onAdd={() => setScreen('pick')} /> : screen === 'theme' ? <section className="selection" aria-labelledby="theme-title">
+        onMake={openMakerFromColors} /> : screen === 'make'
+        ? <MandalaMaker key={workRevision} maker={maker} onMaker={applyMaker} presets={presets} shuffle={shuffle}
+          shelf={<MakerShelf shelf={snapshotWork(shelf, maker, presets, false)} canStore={canStoreMaker}
+            onSave={storeInShelf} onNew={() => switchShelfWork(null)} onOpen={switchShelfWork} onDelete={deleteFromShelf}
+            error={shelfError} notice={shelfNotice} />}
+          canUndo={makerHistory.past.length > 0} onUndo={undoMakerEdit} heading={heading} onHome={goHome} /> : screen === 'field' ? <MandalaField guide={guide} onGuide={setGuide} comparison={comparison} onComparison={setComparison} theme={theme} onComplete={() => setScreen('reflection')} artwork={artwork} cards={cards} setCards={setCards} onAdd={() => setScreen('pick')} /> : screen === 'theme' ? <section className="selection" aria-labelledby="theme-title">
         <nav className="selection-nav" aria-label="画面の移動">
           <button className="back-button" type="button" onClick={() => setScreen(cards.length ? 'field' : 'home')}>
             ← {cards.length ? '配置に戻る' : 'トップへ戻る'}

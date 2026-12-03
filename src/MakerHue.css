@@ -1,0 +1,10 @@
+.maker-hue-trigger { display: flex; justify-content: center; margin: 0 0 12px; }
+.maker-hue { max-width: 460px; }
+.maker-hue > .hint { margin: 0 0 4px; }
+.maker-hue-range { display: grid; grid-template-columns: max-content minmax(0, 1fr) 3em; align-items: center; gap: 8px; min-height: 44px; }
+.maker-hue-range input { width: 100%; min-width: 0; margin: 0; accent-color: var(--ink); }
+.maker-hue-range output { text-align: right; font-variant-numeric: tabular-nums; }
+.maker-hue-option { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.maker-hue-option input { width: 18px; height: 18px; margin: 0; accent-color: var(--ink); }
+.maker-hue-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.maker-hue-actions button, .maker-hue-trigger button { min-height: 44px; }

@@ -1,0 +1,9 @@
+.maker-layer-order-hint { margin: 0 0 .5rem; }
+.maker-layer-position { margin: .7rem 0 0; }
+.maker-layer-position > label { display: block; margin-bottom: .3rem; font-size: .9rem; font-weight: 600; }
+.maker-layer-position-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.maker-layer-position-controls select {
+  min-height: 44px; max-width: 100%; border: 1px solid var(--line, #d3c8b8); border-radius: .75rem;
+  background: var(--paper, #fffcf6); color: inherit; font: inherit; font-size: 1rem; padding: .35rem .5rem;
+}
+.maker-layer-position-controls > button { min-height: 44px; }
