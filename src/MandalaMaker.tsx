@@ -4,29 +4,20 @@ import { FAMILIES } from './palette'
 import { SavedResult, loadImage, saveCanvas, today } from './save'
 import type { Saved } from './save'
 import { CHARCOAL, IVORY, omakase } from './omakase'
-import type { Layer, Maker, PartKey, Preset, Zone } from './omakase'
+import type { Layer, Maker, PartKey, Preset } from './omakase'
 import { emptyShuffle } from './makerHistory'
 import type { MakerEdit, ShuffleHistory } from './makerHistory'
 import MakerHue from './MakerHue'
 import MakerLayerList from './MakerLayerList'
 import { moveLayer } from './makerLayers'
+import { MAKER_LIMITS, MOTIFS, RINGS, newLayer, partSize, placementAngle, scaleAtSize } from './makerPlacement'
 
 // Parts come from the 楽描き曼荼羅 part artwork: single-color shapes on transparency, recolored on draw.
 const PARTS: Record<PartKey, string> = {
   dot: '点', spiral: '渦巻き', spiral_tail: '渦巻き（尾つき）', petal: '花びら', lotus: '蓮', spark: 'きらめき',
   ring_center: '花のメダリオン', ring_petal: '花びらの輪', ring_lotus: '蓮の輪', ring_outer: '外側の輪', dot_ring: '点の輪', ring_plain: 'シンプルな輪',
 }
-const MOTIFS: PartKey[] = ['petal', 'lotus', 'dot', 'spiral', 'spiral_tail', 'spark']
-const RINGS: PartKey[] = ['ring_plain', 'ring_petal', 'ring_lotus', 'ring_outer', 'ring_center', 'dot_ring']
 const partUrl = (part: PartKey) => `${import.meta.env.BASE_URL}assets/parts/${part}.png`
-
-const ZONES: Record<Zone, { label: string; count: [number, number, number]; scale: [number, number, number]; radius: [number, number, number]; base: number }> = {
-  // [default, min, max]; radius and base size are % of the canvas
-  center: { label: '中心', count: [1, 1, 1], scale: [1, .2, 2.2], radius: [0, 0, 0], base: 34 },
-  inner: { label: '内側', count: [6, 2, 16], scale: [.8, .3, 1.5], radius: [22, 8, 32], base: 20 },
-  outer: { label: '外側', count: [12, 3, 32], scale: [.5, .2, 1.2], radius: [42, 30, 48], base: 13 },
-  fill: { label: '全体を囲む', count: [1, 1, 1], scale: [1, .1, 1.5], radius: [0, 0, 0], base: 94 },
-}
 
 export type { Maker }
 export const emptyMaker = (): Maker => ({ bg: IVORY, layers: [], nextId: 1 })
@@ -38,11 +29,6 @@ const BACKGROUNDS = [
   { color: '#14213D', name: '紺' }, { color: '#0A0A0A', name: '黒' },
   ...FAMILIES.slice(1).map(family => ({ color: family.colors[0]!.tiers[0]!.bg, name: `淡い${family.name}` })),
 ]
-
-function newLayer(maker: Maker, zone: Zone, part: PartKey, color: string): Layer {
-  const d = ZONES[zone]
-  return { id: maker.nextId, zone, part, count: d.count[0], scale: d.scale[0], radius: d.radius[0], rotation: 0, color }
-}
 
 type Tinted = Map<string, HTMLCanvasElement>
 async function tint(cache: Tinted, part: PartKey, color: string) {
@@ -72,12 +58,12 @@ async function draw(canvas: HTMLCanvasElement, maker: Maker, cache: Tinted, isCu
   ctx.fillStyle = maker.bg; ctx.fillRect(0, 0, W, W)
   maker.layers.forEach((layer, index) => {
     const image = images[index]!
-    const box = ZONES[layer.zone].base * layer.scale / 100 * W
+    const box = partSize(layer) / 100 * W
     const fit = Math.min(box / image.width, box / image.height)
     const w = image.width * fit, h = image.height * fit
     ctx.globalAlpha = highlightId === null || highlightId === layer.id ? 1 : .15
     for (let i = 0; i < layer.count; i++) {
-      const angle = (layer.zone === 'inner' || layer.zone === 'outer' ? 360 / layer.count * i : 0) + layer.rotation
+      const angle = placementAngle(layer, i)
       const rad = angle * Math.PI / 180
       const r = layer.radius / 100 * W
       ctx.save()
@@ -112,8 +98,8 @@ function Swatches({ colors, value, onPick, label, custom }: { colors: string[]; 
 const partIcon = (part: PartKey, color = 'currentColor') => <span className="part-icon" aria-hidden="true"
   style={{ background: color, maskImage: `url(${partUrl(part)})`, WebkitMaskImage: `url(${partUrl(part)})` }} />
 
-function Slider({ id, label, min, max, step, value, onChange }: {
-  id: string; label: string; min: number; max: number; step: number; value: number; onChange: (value: number, group?: symbol) => void
+function Slider({ id, label, min, max, step, value, onChange, unit }: {
+  id: string; label: string; min: number; max: number; step: number; value: number; unit?: string; onChange: (value: number, group?: symbol) => void
 }) {
   const gesture = useRef<symbol | undefined>(undefined)
   const activePointer = useRef<number | null>(null)
@@ -140,6 +126,7 @@ function Slider({ id, label, min, max, step, value, onChange }: {
       }}
       onKeyUp={endGesture} onBlur={endGesture}
       onChange={event => onChange(Number(event.target.value), gesture.current)} />
+    {unit !== undefined && <span className="slider-value" aria-hidden="true">{Number(value.toFixed(1))}{unit}</span>}
   </div>
 }
 
@@ -157,7 +144,6 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
   }, [maker])
   const preview = huePreview?.original === maker ? huePreview.shifted : null
   const visibleMaker = preview ?? maker
-  const [zone, setZone] = useState<Zone>('inner')
   const [selectedId, setSelectedId] = useState<number | null>(maker.layers.at(-1)?.id ?? null)
   const [confirm, setConfirm] = useState<'reset' | 'omakase' | null>(null)
   // What a confirmed おまかせ replacement will do: a fresh design, or a step through the history.
@@ -209,7 +195,7 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
   }
 
   function add(part: PartKey) {
-    const layer = newLayer(maker, zone, part, lastColor)
+    const layer = newLayer(maker.nextId, part, lastColor)
     onMaker({ ...maker, layers: [...maker.layers, layer], nextId: maker.nextId + 1 })
     setSelectedId(layer.id)
   }
@@ -244,7 +230,6 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
   }
 
   const index = maker.layers.findIndex(layer => layer.id === selected?.id)
-  const d = selected ? ZONES[selected.zone] : null
 
   return <section className="selection maker" aria-labelledby="maker-title">
     <nav className="selection-nav" aria-label="画面の移動">
@@ -285,13 +270,9 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
 
     <div className="maker-panel">
       <h2>1. パーツを置く</h2>
-      <div className="layout-switch zone-switch" role="group" aria-label="置く場所">
-        {(Object.keys(ZONES) as Zone[]).map(item => <button key={item} type="button" aria-pressed={zone === item} onClick={() => setZone(item)}>
-          {ZONES[item].label}
-        </button>)}
-      </div>
-      <div className="part-grid" role="group" aria-label={`${ZONES[zone].label}に置くパーツ`}>
-        {(zone === 'fill' ? RINGS : MOTIFS).map(part => <button key={part} type="button" className="part-button" onClick={() => add(part)}>
+      <p className="hint">好きな模様を選んで、置いたあとに大きさ・広がり・数を調整できます。</p>
+      <div className="part-grid" role="group" aria-label="パーツ一覧">
+        {[...MOTIFS, ...RINGS].map(part => <button key={part} type="button" className="part-button" onClick={() => add(part)}>
           {partIcon(part)}
           <span>{PARTS[part]}</span>
         </button>)}
@@ -303,14 +284,18 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
       <MakerLayerList layers={maker.layers} selectedId={selected?.id} onMove={move}
         onSelect={id => { setSelectedId(id); setHighlightId(id) }}
         renderThumb={layer => <span className="layer-thumb" style={{ background: maker.bg }}>{partIcon(layer.part, layer.color)}</span>}
-        describe={layer => ({ name: PARTS[layer.part], details: ZONES[layer.zone].label + (layer.count > 1 ? `・${layer.count}こ` : '') })} />
-      {selected && d && <div className="layer-editor">
+        describe={layer => ({ name: PARTS[layer.part], details: `${layer.count}こ` })} />
+      {selected && <div className="layer-editor">
         <p className="hint">色</p>
         {presetColors.length > 0 && <Swatches colors={presetColors} value={selected.color} onPick={(color, group) => update({ color }, group)} label="今日の色" />}
         <Swatches colors={TONES} value={selected.color} onPick={(color, group) => update({ color }, group)} label="パーツの色" custom="好きな色を選ぶ" />
-        {d.count[2] > d.count[1] && <Slider id="layer-count" label="数" min={d.count[1]} max={d.count[2]} step={1} value={selected.count} onChange={(count, group) => update({ count }, group)} />}
-        {d.radius[2] > d.radius[1] && <Slider id="layer-radius" label="広がり" min={d.radius[1]} max={d.radius[2]} step={1} value={selected.radius} onChange={(radius, group) => update({ radius }, group)} />}
-        <Slider id="layer-scale" label="大きさ" min={d.scale[1]} max={d.scale[2]} step={.05} value={selected.scale} onChange={(scale, group) => update({ scale }, group)} />
+        <Slider id="layer-scale" label="大きさ" min={MAKER_LIMITS.size[0]} max={MAKER_LIMITS.size[1]} step={.1}
+          value={Number(partSize(selected).toFixed(1))} unit="%" onChange={(size, group) => update({ scale: scaleAtSize(selected, size) }, group)} />
+        <Slider id="layer-radius" label="広がり" min={MAKER_LIMITS.spread[0]} max={MAKER_LIMITS.spread[1]} step={1}
+          value={selected.radius} unit="%" onChange={(radius, group) => update({ radius }, group)} />
+        <Slider id="layer-count" label="数" min={MAKER_LIMITS.count[0]} max={MAKER_LIMITS.count[1]} step={1}
+          value={selected.count} unit="こ" onChange={(count, group) => update({ count }, group)} />
+        <p className="hint">広がりが0%だと中心に重なり、50%だと模様の中心が画面のふちまで届きます。</p>
         <Slider id="layer-rotation" label="向き" min={0} max={360} step={1} value={selected.rotation} onChange={(rotation, group) => update({ rotation }, group)} />
         <div className="control-row">
           <button type="button" onClick={duplicate}>このパーツを複製</button>
