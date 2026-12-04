@@ -239,16 +239,18 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
     <h1 ref={heading} tabIndex={-1} id="maker-title">パーツを選んで、<br />曼荼羅をつくる。</h1>
 
     <div className="maker-stage">
-      <canvas ref={canvas} width={900} height={900} className="maker-canvas" role="img"
-        aria-label={maker.layers.length ? `パーツ${maker.layers.length}つの曼荼羅` : 'まだ何も置いていない曼荼羅'} />
-      {maker.layers.length === 0 && <div className="maker-empty">
-        <p>{presets.length ? '選んだ色と大きさから、ひとつ作ってみる？' : 'パーツを選ぶか、おまかせで。'}</p>
-        <button type="button" className="button-primary" onClick={runOmakase}>おまかせで作る</button>
-      </div>}
-    </div>
-    <div className="maker-undo">
-      <button type="button" className="button-quiet" disabled={!canUndo || !!preview || confirm !== null}
-        onClick={() => { onUndo(); setHighlightId(null) }}><span aria-hidden="true">↶ </span>元に戻す</button>
+      <div className="maker-artwork">
+        <canvas ref={canvas} width={900} height={900} className="maker-canvas" role="img"
+          aria-label={maker.layers.length ? `パーツ${maker.layers.length}つの曼荼羅` : 'まだ何も置いていない曼荼羅'} />
+        {maker.layers.length === 0 && <div className="maker-empty">
+          <p>{presets.length ? '選んだ色と大きさから、ひとつ作ってみる？' : 'パーツを選ぶか、おまかせで。'}</p>
+          <button type="button" className="button-primary" onClick={runOmakase}>おまかせで作る</button>
+        </div>}
+      </div>
+      <div className="maker-undo">
+        <button type="button" disabled={!canUndo || !!preview || confirm !== null}
+          onClick={() => { onUndo(); setHighlightId(null) }}><span aria-hidden="true">↶</span> 元に戻す</button>
+      </div>
     </div>
     <div className="maker-panel">
       <h2>1. パーツを置く</h2>
