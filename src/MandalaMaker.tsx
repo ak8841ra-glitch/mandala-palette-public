@@ -7,7 +7,7 @@ import { CHARCOAL, IVORY, omakase } from './omakase'
 import type { Layer, Maker, PartKey, Preset } from './omakase'
 import { emptyShuffle } from './makerHistory'
 import type { MakerEdit, ShuffleHistory } from './makerHistory'
-import MakerHue from './MakerHue'
+import MakerHue from './MakerHuePanel'
 import MakerLayerList from './MakerLayerList'
 import { moveLayer } from './makerLayers'
 import { MAKER_LIMITS, MOTIFS, RINGS, newLayer, partSize, placementAngle, scaleAtSize } from './makerPlacement'
@@ -250,10 +250,17 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
       <button type="button" className="button-quiet" disabled={!canUndo || !!preview || confirm !== null}
         onClick={() => { onUndo(); setHighlightId(null) }}><span aria-hidden="true">↶ </span>元に戻す</button>
     </div>
-    <MakerHue maker={maker} onPreview={updateHuePreview} onApply={next => {
-      setHuePreview(null); setHighlightId(null); onMaker(next)
-    }} />
-    {shelf}
+    <div className="maker-panel">
+      <h2>1. パーツを置く</h2>
+      <p className="hint">好きな模様を選んで、置いたあとに大きさ・広がり・数を調整できます。</p>
+      <div className="part-grid" role="group" aria-label="パーツ一覧">
+        {[...MOTIFS, ...RINGS].map(part => <button key={part} type="button" className="part-button" onClick={() => add(part)}>
+          {partIcon(part)}
+          <span>{PARTS[part]}</span>
+        </button>)}
+      </div>
+    </div>
+
     {maker.layers.length > 0 && (confirm === 'omakase' ? <div className="confirm-fresh" role="alertdialog" aria-labelledby="omakase-text">
       <p id="omakase-text" className="lead">今の作品を、別のおまかせに置き換えますか？</p>
       <div className="home-actions">
@@ -267,17 +274,6 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
         <button type="button" className="button-quiet" disabled={shuffle.pos >= shuffle.list.length - 1} onClick={guarded(() => step(1))} aria-label="次のおまかせへ">→</button>
       </div>
     </div>)}
-
-    <div className="maker-panel">
-      <h2>1. パーツを置く</h2>
-      <p className="hint">好きな模様を選んで、置いたあとに大きさ・広がり・数を調整できます。</p>
-      <div className="part-grid" role="group" aria-label="パーツ一覧">
-        {[...MOTIFS, ...RINGS].map(part => <button key={part} type="button" className="part-button" onClick={() => add(part)}>
-          {partIcon(part)}
-          <span>{PARTS[part]}</span>
-        </button>)}
-      </div>
-    </div>
 
     {maker.layers.length > 0 && <div className="maker-panel">
       <h2>2. 選んで、整える</h2>
@@ -313,6 +309,9 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
     </div>
 
     <div className="maker-actions">
+      <MakerHue maker={maker} onPreview={updateHuePreview} onApply={next => {
+        setHuePreview(null); setHighlightId(null); onMaker(next)
+      }} />
       <button type="button" className="button-primary" disabled={!maker.layers.length || !!preview} onClick={save}>画像で保存</button>
       {saved && <SavedResult saved={saved} title="曼荼羅palette" />}
       {error && <p role="alert">{error}</p>}
@@ -325,5 +324,6 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
       </div> : maker.layers.length > 0 && <button type="button" className="back-button" onClick={() => setConfirm('reset')}>はじめから作り直す</button>}
       <p className="hint">作りかけの作品は、このブラウザの中に自動で残ります。</p>
     </div>
+    {shelf}
   </section>
 }
