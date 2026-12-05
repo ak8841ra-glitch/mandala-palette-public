@@ -12,10 +12,24 @@ export function today(prefix = 'mandala-palette') {
 export interface Saved { url: string; file: File }
 
 // A real PNG file (not a data: URL) opens reliably on phones and in-app browsers.
-export async function saveCanvas(canvas: HTMLCanvasElement, filename: string): Promise<Saved> {
+async function pngFile(canvas: HTMLCanvasElement, filename: string) {
   const blob = await new Promise<Blob>((resolve, reject) =>
     canvas.toBlob(result => result ? resolve(result) : reject(new Error('toBlob failed')), 'image/png'))
-  const file = new File([blob], filename, { type: 'image/png' })
+  return new File([blob], filename, { type: 'image/png' })
+}
+
+export async function shareCanvas(canvas: HTMLCanvasElement, filename: string, title: string) {
+  const file = await pngFile(canvas, filename)
+  const data = { files: [file], title }
+  if (!navigator.canShare?.(data)) throw new Error('File sharing unavailable')
+  try { await navigator.share(data) }
+  catch (error) {
+    if (!(error instanceof DOMException && error.name === 'AbortError')) throw error
+  }
+}
+
+export async function saveCanvas(canvas: HTMLCanvasElement, filename: string): Promise<Saved> {
+  const file = await pngFile(canvas, filename)
   const url = URL.createObjectURL(file)
   const link = document.createElement('a')
   link.href = url; link.download = filename

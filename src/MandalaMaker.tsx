@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode, Ref } from 'react'
 import { FAMILIES } from './palette'
-import { SavedResult, loadImage, saveCanvas, today } from './save'
+import { SavedResult, loadImage, saveCanvas, shareCanvas, today } from './save'
 import type { Saved } from './save'
 import { CHARCOAL, IVORY, omakase } from './omakase'
 import type { Layer, Maker, PartKey, Preset } from './omakase'
@@ -154,6 +154,7 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
   const onMaker = (next: Maker, group?: symbol) => setMaker({ ...next, auto: false }, { group })
   const [saved, setSaved] = useState<Saved | null>(null)
   const [error, setError] = useState('')
+  const [exporting, setExporting] = useState(false)
   const selected = maker.layers.find(layer => layer.id === selectedId)
     ?? (selectedId === null ? undefined : maker.layers.at(-1))
   const lastColor = selected?.color ?? maker.layers.at(-1)?.color ?? presetColors[0] ?? '#3E6CA8'
@@ -219,14 +220,19 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
     setHighlightId(null)
   }
 
-  async function save() {
+  async function exportImage(share: boolean) {
+    if (!maker.layers.length || preview || exporting) return
+    setExporting(true)
     setError('')
     try {
       const out = document.createElement('canvas')
       out.width = out.height = 1200
       await draw(out, maker, cache.current)
-      setSaved(await saveCanvas(out, today('mandala-art').file))
-    } catch { setError('画像を保存できませんでした。もう一度お試しください。') }
+      const { file } = today('mandala-art')
+      if (share) await shareCanvas(out, file, '曼荼羅palette')
+      else setSaved(await saveCanvas(out, file))
+    } catch { setError(share ? '画像を共有できませんでした。「画像で保存」から投稿できます。' : '画像を保存できませんでした。もう一度お試しください。') }
+    finally { setExporting(false) }
   }
 
   const index = maker.layers.findIndex(layer => layer.id === selected?.id)
@@ -314,7 +320,10 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
       <MakerHue maker={maker} onPreview={updateHuePreview} onApply={next => {
         setHuePreview(null); setHighlightId(null); onMaker(next)
       }} />
-      <button type="button" className="button-primary" disabled={!maker.layers.length || !!preview} onClick={save}>画像で保存</button>
+      <div className="image-export-actions">
+        <button type="button" className="button-primary" disabled={!maker.layers.length || !!preview || exporting} onClick={() => exportImage(false)}>画像で保存</button>
+        <button type="button" className="button-quiet" disabled={!maker.layers.length || !!preview || exporting} onClick={() => exportImage(true)}>シェア</button>
+      </div>
       {saved && <SavedResult saved={saved} title="曼荼羅palette" />}
       {error && <p role="alert">{error}</p>}
       {confirm === 'reset' ? <div className="confirm-fresh" role="alertdialog" aria-labelledby="reset-text">

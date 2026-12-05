@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react'
 import type { PlacedCard } from './MandalaField'
 import { AREAS, REACTIONS, TRIANGLE_SPOTS, comparisonAngles, comparisonLabelPosition, hitokoto, placeOf } from './guide'
 import type { Comparison, Guide, Notes, Reaction, ReactionKey, Theme } from './guide'
-import { SavedResult, loadImage, saveCanvas, today } from './save'
+import { SavedResult, loadImage, saveCanvas, shareCanvas, today } from './save'
 import type { Saved } from './save'
 import Steps from './Steps'
 import { makeDeepPrompt, makeReadingPrompt } from './deepPrompt'
@@ -146,7 +146,7 @@ export default function Reflection({ cards, artwork, guide, comparison, theme, n
   const shownRows = REACTIONS.filter((_, i) => i === 0 || REACTIONS.slice(0, i).every(row => focusedReaction[row.key]))
   const done = REACTIONS.every(row => focusedReaction[row.key])
 
-  async function save() {
+  async function exportImage(share: boolean) {
     if (!preview || busy) return
     setBusy(true); setError('')
     try {
@@ -194,8 +194,9 @@ export default function Reflection({ cards, artwork, guide, comparison, theme, n
         block.answer.forEach(line => { ctx.fillText(line, 120, y); y += 44 })
         y += 36
       }
-      setSaved(await saveCanvas(canvas, date.file))
-    } catch { setError('画像を保存できませんでした。もう一度お試しください。') }
+      if (share) await shareCanvas(canvas, date.file, notes.title.trim() || '曼荼羅palette')
+      else setSaved(await saveCanvas(canvas, date.file))
+    } catch { setError(share ? '画像を共有できませんでした。「作品を画像で保存」から投稿できます。' : '画像を保存できませんでした。もう一度お試しください。') }
     finally { setBusy(false) }
   }
 
@@ -271,7 +272,8 @@ export default function Reflection({ cards, artwork, guide, comparison, theme, n
       </div>
     </div>
     <div className="reflection-export-actions">
-      <button type="button" className="button-primary" disabled={!preview || busy} onClick={save}>{busy ? '画像を作っています…' : '作品を画像で保存'}</button>
+      <button type="button" className="button-primary" disabled={!preview || busy} onClick={() => exportImage(false)}>{busy ? '画像を作っています…' : '作品を画像で保存'}</button>
+      <button type="button" className="button-quiet" disabled={!preview || busy} onClick={() => exportImage(true)}>シェア</button>
     </div>
     {saved && <SavedResult saved={saved} title={notes.title.trim() || '曼荼羅palette'} />}
     <div className="next-step"><button type="button" className="atelier-link" onClick={onMake}>この色で曼荼羅をつくる<span aria-hidden="true">→</span></button></div>
