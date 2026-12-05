@@ -274,9 +274,10 @@ export default function Reflection({ cards, artwork, guide, comparison, theme, n
       <button type="button" className="button-primary" disabled={!preview || busy} onClick={save}>{busy ? '画像を作っています…' : '作品を画像で保存'}</button>
     </div>
     {saved && <SavedResult saved={saved} title={notes.title.trim() || '曼荼羅palette'} />}
-    <section className="ai-followup" aria-labelledby="ai-followup-title">
-      <p className="section-kicker">WITH YOUR AI</p>
-      <h2 id="ai-followup-title">いつもの生成AIと、もう少し眺める</h2>
+    <div className="next-step"><button type="button" className="atelier-link" onClick={onMake}>この色で曼荼羅をつくる<span aria-hidden="true">→</span></button></div>
+    <details className="ai-followup">
+      <summary>いつもの生成AIと、もう少し眺める</summary>
+      <div className="ai-followup-content">
       <ol className="ai-use-steps">
         <li><span>1</span><p><strong>上のボタンで作品を画像保存</strong><small>スマホやパソコンの写真・ダウンロード先に入ります。</small></p></li>
         <li><span>2</span><p><strong>下から、やってみたい方をコピー</strong><small>選んだ色・言葉・配置も、文章に入っています。</small></p></li>
@@ -296,8 +297,8 @@ export default function Reflection({ cards, artwork, guide, comparison, theme, n
       </div>
       <p className="export-hint">画像を添付できない場合は、コピーした文章だけでも使えます。</p>
       <p className="copy-status" role="status" aria-live="polite">{copyStatus}</p>
-    </section>
-    <div className="next-step"><button type="button" className="button-quiet" onClick={onMake}>この色で曼荼羅をつくる<span aria-hidden="true">→</span></button></div>
+      </div>
+    </details>
     <div className="return-home-action"><button type="button" className="back-button" onClick={onHome}>トップへ戻る</button></div>
     </div>
     {error && <p role="alert">{error}</p>}
