@@ -52,7 +52,7 @@ export async function loadImage(src: string) {
   return image
 }
 
-export function SavedResult({ saved, title }: { saved: Saved; title: string }) {
+export function SavedResult({ saved, title, shareLabel = '写真に保存・共有' }: { saved: Saved; title: string; shareLabel?: string }) {
   useEffect(() => () => URL.revokeObjectURL(saved.url), [saved])
   const shareData = artworkShareData(saved.file, title)
   const canShare = typeof navigator.share === 'function' && navigator.canShare?.(shareData)
@@ -63,7 +63,7 @@ export function SavedResult({ saved, title }: { saved: Saved; title: string }) {
     <div className="saved-actions">
       <a href={saved.url} download={saved.file.name}>もう一度ダウンロード</a>
       {canShare && <button type="button" className="button-quiet" onClick={() => navigator.share(shareData).catch(() => {})}>
-        写真に保存・共有
+        {shareLabel}
       </button>}
     </div>
   </div>

@@ -164,8 +164,8 @@ export default function Reflection({ cards, artwork, guide, comparison, theme, n
       }] : []
       measure.font = `28px ${font}`
       const blocks = [...spots,
-        ...todayLines.length ? [{ asked: ['今日のひとこと'], answer: todayLines.flatMap(line => lines(measure, line, 1080)) }] : [],
-        ...memo.trim() ? [{ asked: ['メモ'], answer: lines(measure, memo.trim(), 1080) }] : []]
+        ...(!share && todayLines.length ? [{ asked: ['今日のひとこと'], answer: todayLines.flatMap(line => lines(measure, line, 1080)) }] : []),
+        ...(!share && memo.trim() ? [{ asked: ['メモ'], answer: lines(measure, memo.trim(), 1080) }] : [])]
       const artTop = 100 + titleLines.length * 60 + (titleLines.length ? 20 : 0)
       const textTop = artTop + 1200 + 40
       const textHeight = (theme && theme.id !== 'free' ? 50 : 0)
@@ -180,6 +180,23 @@ export default function Reflection({ cards, artwork, guide, comparison, theme, n
       ctx.fillStyle = INK; ctx.font = `44px ${serif}`
       titleLines.forEach((line, i) => ctx.fillText(line, 60, 130 + i * 60))
       ctx.drawImage(await loadImage(preview), 60, artTop, 1200, 1200)
+      if (guide === 'triangle') {
+        ctx.save()
+        ctx.font = `32px ${font}`
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        for (const spot of TRIANGLE_SPOTS) {
+          const x = 60 + spot.x * 1200
+          const y = artTop + (spot.y + (spot.y > .5 ? .15 : -.15)) * 1200
+          ctx.fillStyle = PAPER
+          ctx.beginPath()
+          ctx.arc(x, y, 25, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.fillStyle = INK
+          ctx.fillText(spot.number, x, y)
+        }
+        ctx.restore()
+      }
       let y = textTop
       if (textHeight) { ctx.strokeStyle = LINE; ctx.beginPath(); ctx.moveTo(120, y); ctx.lineTo(1200, y); ctx.stroke() }
       y += 55
@@ -273,9 +290,10 @@ export default function Reflection({ cards, artwork, guide, comparison, theme, n
     </div>
     <div className="reflection-export-actions">
       <button type="button" className="button-primary" disabled={!preview || busy} onClick={() => exportImage(false)}>{busy ? '画像を作っています…' : '作品を画像で保存'}</button>
-      <button type="button" className="button-quiet" disabled={!preview || busy} onClick={() => exportImage(true)}>シェア</button>
+      <button type="button" className="button-quiet" disabled={!preview || busy} onClick={() => exportImage(true)}>シェア（メモなし）</button>
     </div>
-    {saved && <SavedResult saved={saved} title={notes.title.trim() || '曼荼羅palette'} />}
+    {saved && <SavedResult saved={saved} title={notes.title.trim() || '曼荼羅palette'}
+      shareLabel={memo.trim() || todayLines.length ? 'メモ・ひとこと付きで共有' : undefined} />}
     <div className="next-step"><button type="button" className="atelier-link" onClick={onMake}>この色で曼荼羅をつくる<span aria-hidden="true">→</span></button></div>
     <details className="ai-followup">
       <summary>いつもの生成AIと、もう少し眺める</summary>
