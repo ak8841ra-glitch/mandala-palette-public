@@ -14,7 +14,10 @@ export const createMakerHistory = (maker: Maker): MakerHistory => ({
 
 // Compare the editable artwork, not the auto/manual flag (which controls confirmation).
 function sameArtwork(a: Maker, b: Maker) {
-  return a.bg.toLowerCase() === b.bg.toLowerCase() && a.nextId === b.nextId &&
+  const recentA = a.confirmedPartColors ?? []
+  const recentB = b.confirmedPartColors ?? []
+  return recentA.length === recentB.length && recentA.every((color, index) => color === recentB[index]) &&
+    a.bg.toLowerCase() === b.bg.toLowerCase() && a.nextId === b.nextId &&
     a.layers.length === b.layers.length && a.layers.every((layer, index) => {
       const other = b.layers[index]!
       return layer.id === other.id && layer.zone === other.zone && layer.part === other.part &&

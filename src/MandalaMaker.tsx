@@ -8,6 +8,7 @@ import type { Layer, Maker, PartKey, Preset } from './omakase'
 import { emptyShuffle } from './makerHistory'
 import type { MakerEdit, ShuffleHistory } from './makerHistory'
 import MakerHue from './MakerHuePanel'
+import { partPalette, distinctPartColors, topPartColors, VISIBLE_PART_COLOR_COUNT } from './makerPalette'
 import MakerLayerList from './MakerLayerList'
 import { moveLayer } from './makerLayers'
 import { MAKER_LIMITS, MOTIFS, RINGS, newLayer, partSize, placementAngle, scaleAtSize } from './makerPlacement'
@@ -23,7 +24,7 @@ export type { Maker }
 export const emptyMaker = (): Maker => ({ bg: IVORY, layers: [], nextId: 1 })
 
 // Every tone of every color, in color-wheel order.
-const TONES = FAMILIES.flatMap(family => family.colors.flatMap(color => color.tiers.map(tier => tier.bg)))
+const PART_PALETTE = partPalette(FAMILIES)
 const BACKGROUNDS = [
   { color: IVORY, name: 'アイボリー' }, { color: '#FFFFFF', name: '白' }, { color: CHARCOAL, name: 'チャコール' },
   { color: '#14213D', name: '紺' }, { color: '#0A0A0A', name: '黒' },
@@ -76,19 +77,37 @@ async function draw(canvas: HTMLCanvasElement, maker: Maker, cache: Tinted, isCu
   ctx.globalAlpha = 1
 }
 
-function Swatches({ colors, value, onPick, label, custom }: { colors: string[]; value: string; onPick: (color: string, group?: symbol) => void; label: string; custom?: string }) {
+function Swatches({ colors, value, onPick, label, custom, partGrid = false, onCustomCommit }: {
+  colors: string[]; value: string; onPick: (color: string, group?: symbol) => void; label: string; custom?: string
+  partGrid?: boolean; onCustomCommit?: (color: string, group?: symbol) => void
+}) {
   const gesture = useRef<symbol | undefined>(undefined)
-  const known = colors.some(color => color.toLowerCase() === value.toLowerCase())
-  return <div className="swatches" role="group" aria-label={label}>
-    {colors.map(color => <button key={color} type="button" className="swatch" style={{ background: color }}
-      aria-label={color} aria-pressed={color.toLowerCase() === value.toLowerCase()} onClick={() => onPick(color)} />)}
+  const pending = useRef<string | null>(null)
+  const bindColorInput = useCallback((input: HTMLInputElement | null) => {
+    if (!input || !onCustomCommit) return
+    const commit = () => { pending.current = null; onCustomCommit(input.value, gesture.current) }
+    input.addEventListener('change', commit)
+    return () => input.removeEventListener('change', commit)
+  }, [onCustomCommit])
+  const choices = partGrid ? PART_PALETTE : colors.map(color => ({ color, name: color, row: undefined, column: undefined }))
+  const known = choices.some(({ color }) => color.toLowerCase() === value.toLowerCase())
+  return <div className={partGrid ? 'swatches part-tone-grid' : 'swatches'} role="group" aria-label={label}>
+    {choices.map(({ color, name, row, column }) => <button key={color} type="button" className="swatch"
+      style={{ background: color, gridRow: row, gridColumn: column }}
+      aria-label={name} aria-pressed={color.toLowerCase() === value.toLowerCase()} onClick={() => onPick(color)} />)}
     {custom && <label className={`swatch swatch-custom${known ? '' : ' is-picked'}`} title="好きな色を選ぶ"
-      style={known ? undefined : { background: value }}>
+      style={partGrid || known ? undefined : { background: value }}>
       <span className="visually-hidden">{custom}</span>
-      <input type="color" value={value}
-        onClick={() => { gesture.current = Symbol() }} onBlur={() => { gesture.current = undefined }}
+      <input type="color" value={value} ref={bindColorInput}
+        onClick={() => { gesture.current = Symbol() }}
+        onBlur={() => {
+          if (pending.current) onCustomCommit?.(pending.current, gesture.current)
+          pending.current = null
+          gesture.current = undefined
+        }}
         onChange={event => {
           gesture.current ??= Symbol()
+          if (event.nativeEvent.type === 'input') pending.current = event.target.value
           onPick(event.target.value, gesture.current)
         }} />
     </label>}
@@ -130,9 +149,10 @@ function Slider({ id, label, min, max, step, value, onChange, unit }: {
   </div>
 }
 
-export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffle, canUndo, onUndo, heading, onHome, shelf }: {
+export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffle, canUndo, onUndo, canStartNew, savesCurrentOnNew, onNew, newError, heading, onHome, shelf }: {
   maker: Maker; onMaker: (maker: Maker, edit?: MakerEdit) => void; presets: Preset[]
   shuffle: ShuffleHistory; canUndo: boolean; onUndo: () => void
+  canStartNew: boolean; savesCurrentOnNew: boolean; onNew: () => boolean; newError: string
   heading: Ref<HTMLHeadingElement>; onHome: () => void; shelf?: ReactNode
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -150,11 +170,43 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
   const [pending, setPending] = useState<() => void>(() => () => {})
   const [highlightId, setHighlightId] = useState<number | null>(null)
   const presetColors = presets.map(preset => preset.color)
+  // Do not import recents from older previews: they include colors merely tried.
+  const quickColors = distinctPartColors(maker.confirmedPartColors ?? [])
+  const topColors = topPartColors(presetColors, quickColors)
+  const topHeading = presetColors.length ? '選んだ色' : '使った色'
+  const topOverflow = topColors.length > VISIBLE_PART_COLOR_COUNT
+  const topRow = useRef<HTMLDivElement>(null)
+  const revealColor = useRef<string | null>(null)
+  useEffect(() => {
+    if (revealColor.current === null) return
+    const index = topColors.indexOf(revealColor.current)
+    const row = topRow.current
+    const swatch = row?.children[index]
+    if (row && swatch && topOverflow) {
+      const rowRect = row.getBoundingClientRect()
+      const swatchRect = swatch.getBoundingClientRect()
+      if (swatchRect.right > rowRect.right - 4 || swatchRect.left < rowRect.left + 4) {
+        row.scrollLeft += (swatchRect.left + swatchRect.right - rowRect.left - rowRect.right) / 2
+      }
+    }
+    revealColor.current = null
+  }, [topColors, topOverflow])
   // Any hand edit ends the おまかせ state, so a new おまかせ then asks before replacing the work.
   const onMaker = (next: Maker, group?: symbol) => setMaker({ ...next, auto: false }, { group })
   const [saved, setSaved] = useState<Saved | null>(null)
   const [error, setError] = useState('')
   const [exporting, setExporting] = useState(false)
+  const [newResult, setNewResult] = useState<'saved' | 'failed' | null>(null)
+
+  function startNew() {
+    if (!onNew()) { setNewResult('failed'); return }
+    setNewResult(savesCurrentOnNew ? 'saved' : null)
+    setSelectedId(null)
+    setHighlightId(null)
+    setHuePreview(null)
+    setSaved(null)
+    setError('')
+  }
   const selected = maker.layers.find(layer => layer.id === selectedId)
     ?? (selectedId === null ? undefined : maker.layers.at(-1))
   const lastColor = selected?.color ?? maker.layers.at(-1)?.color ?? presetColors[0] ?? '#3E6CA8'
@@ -171,8 +223,8 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
     return () => clearTimeout(timer)
   }, [highlightId])
 
-  function show(next: Maker, history: ShuffleHistory) {
-    setMaker(next, { shuffle: history }); setSelectedId(null); setConfirm(null); setHighlightId(null)
+  function show(next: Maker, history: ShuffleHistory, reset = false) {
+    setMaker(next, { shuffle: history, presets: reset ? [] : undefined }); setSelectedId(null); setConfirm(null); setHighlightId(null)
   }
   function runOmakase() {
     const next = omakase(presets)
@@ -193,6 +245,16 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
   function update(patch: Partial<Layer>, group?: symbol) {
     if (!selected) return
     onMaker({ ...maker, layers: maker.layers.map(layer => layer.id === selected.id ? { ...layer, ...patch } : layer) }, group)
+  }
+
+  function pickPartColor(color: string, group?: symbol) {
+    update({ color }, group)
+  }
+
+  function confirmPartColor() {
+    if (!selected || topColors.includes(selected.color.toUpperCase())) return
+    revealColor.current = selected.color.toUpperCase()
+    setMaker({ ...maker, confirmedPartColors: distinctPartColors([selected.color, ...quickColors]) })
   }
 
   function add(part: PartKey) {
@@ -254,9 +316,15 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
         </div>}
       </div>
       <div className="maker-undo">
+        <button type="button" className="maker-start-new"
+          disabled={!canStartNew || !!preview || confirm !== null || exporting} onClick={startNew}>
+          <span aria-hidden="true">＋</span> 新しくつくる
+        </button>
         <button type="button" disabled={!canUndo || !!preview || confirm !== null}
-          onClick={() => { onUndo(); setHighlightId(null) }}><span aria-hidden="true">↶</span> 元に戻す</button>
+          onClick={() => { onUndo(); setHighlightId(null); setNewResult(null) }}><span aria-hidden="true">↶</span> 元に戻す</button>
       </div>
+      {newResult === 'failed' && newError && <p className="maker-new-feedback maker-shelf-error" role="alert">{newError}</p>}
+      {newResult === 'saved' && !canStartNew && <p className="maker-new-feedback hint" role="status">前の作品は「作りかけの棚」に残しました。</p>}
     </div>
     <div className="maker-panel">
       <h2>1. パーツを置く</h2>
@@ -290,9 +358,18 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
         renderThumb={layer => <span className="layer-thumb" style={{ background: maker.bg }}>{partIcon(layer.part, layer.color)}</span>}
         describe={layer => ({ name: PARTS[layer.part], details: `${layer.count}こ` })} />
       {selected && <div className="layer-editor">
-        <p className="hint">色</p>
-        {presetColors.length > 0 && <Swatches colors={presetColors} value={selected.color} onPick={(color, group) => update({ color }, group)} label="今日の色" />}
-        <Swatches colors={TONES} value={selected.color} onPick={(color, group) => update({ color }, group)} label="パーツの色" custom="好きな色を選ぶ" />
+        <div className="part-recent-header">
+          <p className="hint part-color-heading" id="part-recent-heading">{topHeading}{topOverflow && <span className="part-palette-scroll-hint">（横にスライド）</span>}</p>
+          <button type="button" className="button-quiet" disabled={topColors.includes(selected.color.toUpperCase())}
+            onClick={confirmPartColor}>この色を残す</button>
+        </div>
+        <div ref={topRow} className={`part-recent-colors${topOverflow ? ' part-recent-scroll' : ''}`}
+          role="group" aria-labelledby="part-recent-heading">
+          {topColors.map(color => <button key={color} type="button" className="swatch" style={{ background: color }}
+            aria-label={`${presetColors.some(preset => preset.toUpperCase() === color) ? '選んだ色' : '使った色'} ${color}`}
+            aria-pressed={color === selected.color.toUpperCase()} onClick={() => pickPartColor(color)} />)}
+        </div>
+        <Swatches colors={[]} partGrid value={selected.color} onPick={pickPartColor} onCustomCommit={pickPartColor} label="パーツの色" custom="好きな色を選ぶ" />
         <Slider id="layer-scale" label="大きさ" min={MAKER_LIMITS.size[0]} max={MAKER_LIMITS.size[1]} step={.1}
           value={Number(partSize(selected).toFixed(1))} unit="%" onChange={(size, group) => update({ scale: scaleAtSize(selected, size) }, group)} />
         <Slider id="layer-radius" label="広がり" min={MAKER_LIMITS.spread[0]} max={MAKER_LIMITS.spread[1]} step={1}
@@ -329,7 +406,7 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
       {confirm === 'reset' ? <div className="confirm-fresh" role="alertdialog" aria-labelledby="reset-text">
         <p id="reset-text" className="lead">今の作品を消して、はじめから？</p>
         <div className="home-actions">
-          <button type="button" className="danger" onClick={() => show(emptyMaker(), emptyShuffle())}>消して、はじめから</button>
+          <button type="button" className="danger" onClick={() => show(emptyMaker(), emptyShuffle(), true)}>消して、はじめから</button>
           <button type="button" className="button-quiet" onClick={() => setConfirm(null)}>やめる</button>
         </div>
       </div> : maker.layers.length > 0 && <button type="button" className="back-button" onClick={() => setConfirm('reset')}>はじめから作り直す</button>}

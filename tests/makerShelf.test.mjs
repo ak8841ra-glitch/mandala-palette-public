@@ -46,3 +46,13 @@ test('shelf deletion cannot remove the open work or recycle old ids', () => {
   const newest = snapshotWork({ ...remaining, activeId: null }, blueWork, [], true)
   assert.equal(newest.activeId, 3)
 })
+
+test('each shelved artwork keeps only its own recently used part colors', () => {
+  const one = { bg: '#FFFDF8', layers: [], nextId: 1, confirmedPartColors: ['#E41374'] }
+  const two = { ...one, confirmedPartColors: ['#206B40'] }
+  const firstShelf = snapshotWork(emptyShelf(), one, [], true)
+  const both = snapshotWork({ ...firstShelf, activeId: null }, two, [], true)
+  const reopened = loadMakerShelf(JSON.parse(JSON.stringify(both)))
+  assert.deepEqual(reopened.works.find(work => work.id === 1).maker.confirmedPartColors, ['#E41374'])
+  assert.deepEqual(reopened.works.find(work => work.id === 2).maker.confirmedPartColors, ['#206B40'])
+})

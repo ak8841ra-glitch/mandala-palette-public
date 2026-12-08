@@ -65,3 +65,15 @@ test('history retains the latest 100 operations and can branch from an undo', ()
   const updated = editMaker(previous, { ...blank, bg: '#127700' })
   assert.deepEqual(undoMaker(updated).current, previous.current)
 })
+
+test('reset clears part colors and selected presets, and undo restores them', () => {
+  const withColors = { ...single, confirmedPartColors: ['#E41374', '#206B40'] }
+  const edited = editMaker(createMakerHistory(single), withColors)
+  assert.equal(edited.past.length, 1)
+  const presets = [{ color: '#E41374', weight: 1 }]
+  const selectedColors = editMaker(edited, withColors, { presets })
+  const reset = editMaker(selectedColors, blank, { presets: [], shuffle: emptyShuffle() })
+  assert.equal(reset.current.maker.confirmedPartColors, undefined)
+  assert.deepEqual(reset.current.presets, [])
+  assert.deepEqual(undoMaker(reset).current, selectedColors.current)
+})

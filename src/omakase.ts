@@ -8,7 +8,7 @@ export type PartKey = 'dot' | 'spiral' | 'spiral_tail' | 'petal' | 'lotus' | 'sp
   | 'ring_center' | 'ring_petal' | 'ring_lotus' | 'ring_outer' | 'dot_ring' | 'ring_plain'
 export type Zone = 'center' | 'inner' | 'outer' | 'fill'
 export interface Layer { id: number; zone: Zone; part: PartKey; count: number; scale: number; radius: number; rotation: number; color: string }
-export interface Maker { bg: string; layers: Layer[]; nextId: number; auto?: boolean }
+export interface Maker { bg: string; layers: Layer[]; nextId: number; auto?: boolean; confirmedPartColors?: string[] }
 export interface Preset { color: string; weight: number }
 
 export const IVORY = '#FFFDF8'

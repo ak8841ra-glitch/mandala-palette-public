@@ -140,13 +140,12 @@ export default function App() {
     setMakerHistory(previous)
   }
 
-  function openMakerFromColors() {
-    const nextPresets = presetsFrom(cards)
+  function startMakerWithPresets(nextPresets: Preset[], requireSave = false) {
     const blank = emptyMaker()
     const nextShuffle = shuffle.list.length ? emptyShuffle() : shuffle
     const stashed = snapshotWork(shelf, maker, presets, canStoreMaker)
     const nextShelf = { ...stashed, activeId: null }
-    if (stashed.activeId !== null && !writeDraft(blank, nextPresets, nextShelf, 'make')) return
+    if ((requireSave || stashed.activeId !== null) && !writeDraft(blank, nextPresets, nextShelf, 'make')) return false
     if (stashed.activeId !== null) {
       setShelf(nextShelf)
       handoffLinks.current.set(maker, stashed.activeId)
@@ -154,12 +153,13 @@ export default function App() {
     }
     setMakerHistory(previous => {
       // Entering with colors on an untouched canvas doesn't need an undo step.
-      if (!maker.layers.length && maker.bg === blank.bg && maker.nextId === blank.nextId && nextShuffle === shuffle) {
+      if (!maker.layers.length && !maker.confirmedPartColors?.length && maker.bg === blank.bg && maker.nextId === blank.nextId && nextShuffle === shuffle) {
         return { ...previous, current: { ...previous.current, presets: nextPresets }, group: undefined }
       }
       return editMaker(previous, blank, { shuffle: nextShuffle, presets: nextPresets })
     })
     setScreen('make')
+    return true
   }
   const [confirmFresh, setConfirmFresh] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -257,12 +257,14 @@ export default function App() {
         </button>} />
       : screen === 'creator' ? <CreatorRoom onHome={goHome} />
       : screen === 'reflection' ? <Reflection cards={cards} artwork={artwork} guide={guide} comparison={comparison} theme={theme} notes={notes} onNotes={setNotes} showWords={showWords} onShowWords={setShowWords} onBack={() => setScreen('field')} onHome={goHome}
-        onMake={openMakerFromColors} /> : screen === 'make'
+        onMake={() => startMakerWithPresets(presetsFrom(cards))} /> : screen === 'make'
         ? <MandalaMaker key={workRevision} maker={maker} onMaker={applyMaker} presets={presets} shuffle={shuffle}
           shelf={<MakerShelf shelf={snapshotWork(shelf, maker, presets, false)} canStore={canStoreMaker}
             onSave={storeInShelf} onNew={() => switchShelfWork(null)} onOpen={switchShelfWork} onDelete={deleteFromShelf}
             error={shelfError} notice={shelfNotice} />}
-          canUndo={makerHistory.past.length > 0} onUndo={undoMakerEdit} heading={heading} onHome={goHome} /> : screen === 'field' ? <MandalaField guide={guide} onGuide={setGuide} comparison={comparison} onComparison={setComparison} theme={theme} onComplete={() => setScreen('reflection')} artwork={artwork} cards={cards} setCards={setCards} onAdd={() => setScreen('pick')} /> : screen === 'theme' ? <section className="selection" aria-labelledby="theme-title">
+          canUndo={makerHistory.past.length > 0} onUndo={undoMakerEdit}
+          canStartNew={canStoreMaker || presets.length > 0 || !!maker.confirmedPartColors?.length} savesCurrentOnNew={canStoreMaker || shelf.activeId !== null}
+          onNew={() => startMakerWithPresets([], true)} newError={shelfError} heading={heading} onHome={goHome} /> : screen === 'field' ? <MandalaField guide={guide} onGuide={setGuide} comparison={comparison} onComparison={setComparison} theme={theme} onComplete={() => setScreen('reflection')} artwork={artwork} cards={cards} setCards={setCards} onAdd={() => setScreen('pick')} /> : screen === 'theme' ? <section className="selection" aria-labelledby="theme-title">
         <nav className="selection-nav" aria-label="画面の移動">
           <button className="back-button" type="button" onClick={() => setScreen(cards.length ? 'field' : 'home')}>
             ← {cards.length ? '配置に戻る' : 'トップへ戻る'}
