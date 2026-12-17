@@ -11,6 +11,8 @@ import MakerHue from './MakerHuePanel'
 import { partPalette, distinctPartColors, topPartColors, VISIBLE_PART_COLOR_COUNT } from './makerPalette'
 import MakerLayerList from './MakerLayerList'
 import { moveLayer } from './makerLayers'
+import { HOLLOW_DOT_ICON, strokeHollowDot } from './makerHollowDot'
+import { fillHollowPetal, HOLLOW_PETAL_ICON } from './makerHollowPetal'
 import { MAKER_LIMITS, MOTIFS, RINGS, newLayer, partSize, placementAngle, scaleAtSize } from './makerPlacement'
 
 // Parts come from the 楽描き曼荼羅 part artwork: single-color shapes on transparency, recolored on draw.
@@ -19,10 +21,10 @@ const PARTS: Record<PartKey, string> = {
   dot: '点', spiral: '渦巻き', spiral_tail: '渦巻き（尾つき）', petal: '花びら', lotus: '蓮', spark: 'きらめき',
   ring_center: '花のメダリオン', ring_petal: '花びらの輪', ring_lotus: '蓮の輪', ring_outer: '外側の輪', dot_ring: '点の輪', ring_plain: 'シンプルな輪',
 }
-// A new asset URL avoids reusing the thicker outline from browser caches.
 const partUrl = (part: PartKey) => {
-  const asset = part === 'dot_hollow' || part === 'petal_hollow' ? `${part}_thin` : part
-  return `${import.meta.env.BASE_URL}assets/parts/${asset}.png`
+  if (part === 'dot_hollow') return HOLLOW_DOT_ICON
+  if (part === 'petal_hollow') return HOLLOW_PETAL_ICON
+  return `${import.meta.env.BASE_URL}assets/parts/${part}.png`
 }
 
 export type { Maker }
@@ -56,7 +58,7 @@ async function tint(cache: Tinted, part: PartKey, color: string) {
 // isCurrent lets a newer draw win when part images finish loading out of order.
 // highlightId fades the other layers, so a chip tap shows which part it means.
 async function draw(canvas: HTMLCanvasElement, maker: Maker, cache: Tinted, isCurrent = () => true, highlightId: number | null = null) {
-  const images = await Promise.all(maker.layers.map(layer => tint(cache, layer.part, layer.color)))
+  const images = await Promise.all(maker.layers.map(layer => (layer.part === 'dot_hollow' || layer.part === 'petal_hollow') ? null : tint(cache, layer.part, layer.color)))
   if (!isCurrent()) return
   const W = canvas.width
   const ctx = canvas.getContext('2d')!
@@ -65,8 +67,8 @@ async function draw(canvas: HTMLCanvasElement, maker: Maker, cache: Tinted, isCu
   maker.layers.forEach((layer, index) => {
     const image = images[index]!
     const box = partSize(layer) / 100 * W
-    const fit = Math.min(box / image.width, box / image.height)
-    const w = image.width * fit, h = image.height * fit
+    const fit = image ? box / Math.max(image.width, image.height) : 0
+    const w = (image?.width ?? 0) * fit, h = (image?.height ?? 0) * fit
     ctx.globalAlpha = highlightId === null || highlightId === layer.id ? 1 : .15
     for (let i = 0; i < layer.count; i++) {
       const angle = placementAngle(layer, i)
@@ -75,7 +77,9 @@ async function draw(canvas: HTMLCanvasElement, maker: Maker, cache: Tinted, isCu
       ctx.save()
       ctx.translate(W / 2 + r * Math.sin(rad), W / 2 - r * Math.cos(rad))
       ctx.rotate(rad)
-      ctx.drawImage(image, -w / 2, -h / 2, w, h)
+      if (image) ctx.drawImage(image, -w / 2, -h / 2, w, h)
+      else if (layer.part === 'dot_hollow') strokeHollowDot(ctx, box, layer.color)
+      else fillHollowPetal(ctx, box, layer.color)
       ctx.restore()
     }
   })
