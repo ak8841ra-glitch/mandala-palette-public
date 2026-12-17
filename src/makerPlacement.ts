@@ -4,8 +4,10 @@ import type { Layer, PartKey, Zone } from './omakase'
 // The editor presents the same canvas-relative size range for every part.
 const LEGACY_BOX: Record<Zone, number> = { center: 34, inner: 20, outer: 13, fill: 94 }
 
-export const MOTIFS: PartKey[] = ['petal', 'lotus', 'dot', 'spiral', 'spiral_tail', 'spark']
-export const RINGS: PartKey[] = ['ring_plain', 'ring_petal', 'ring_lotus', 'ring_outer', 'ring_center', 'dot_ring']
+export const MOTIFS: PartKey[] = ['petal', 'petal_hollow', 'lotus', 'dot', 'dot_hollow', 'spiral', 'spiral_tail', 'spark']
+export const RINGS: PartKey[] = ['ring_plain', 'ring_petal', 'ring_outer', 'ring_center']
+// Keep legacy rings available to saved works and existing おまかせ recipes.
+const ALL_RINGS: PartKey[] = [...RINGS, 'ring_lotus', 'dot_ring']
 export const MAKER_LIMITS = { count: [1, 64], spread: [0, 50], size: [2, 180] } as const
 
 export function partSize(layer: Pick<Layer, 'zone' | 'scale'>) {
@@ -17,7 +19,7 @@ export function scaleAtSize(layer: Pick<Layer, 'zone'>, size: number) {
 }
 
 export function newLayer(id: number, part: PartKey, color: string): Layer {
-  if (RINGS.includes(part)) return { id, part, color, zone: 'fill', count: 1, radius: 0, scale: 1, rotation: 0 }
+  if (ALL_RINGS.includes(part)) return { id, part, color, zone: 'fill', count: 1, radius: 0, scale: 1, rotation: 0 }
   return { id, part, color, zone: 'inner', count: 6, radius: 22, scale: .8, rotation: 0 }
 }
 

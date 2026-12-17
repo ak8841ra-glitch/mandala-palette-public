@@ -56,3 +56,13 @@ test('each shelved artwork keeps only its own recently used part colors', () => 
   assert.deepEqual(reopened.works.find(work => work.id === 1).maker.confirmedPartColors, ['#E41374'])
   assert.deepEqual(reopened.works.find(work => work.id === 2).maker.confirmedPartColors, ['#206B40'])
 })
+
+test('retired rings and hollow parts reopen with their original layer data', () => {
+  const layers = ['ring_lotus', 'dot_ring', 'dot_hollow', 'petal_hollow'].map((part, i) => ({
+    id: i + 1, part, zone: i < 2 ? 'fill' : 'inner', color: '#EC922E',
+    scale: .66, count: i < 2 ? 1 : 12, radius: i < 2 ? 0 : 28, rotation: 22,
+  }))
+  const art = { ...blueWork, layers, nextId: layers.length + 1 }
+  const stored = snapshotWork(emptyShelf(), art, [], true)
+  assert.deepEqual(loadMakerShelf(JSON.parse(JSON.stringify(stored))).works[0].maker, art)
+})

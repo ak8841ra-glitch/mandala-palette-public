@@ -15,10 +15,15 @@ import { MAKER_LIMITS, MOTIFS, RINGS, newLayer, partSize, placementAngle, scaleA
 
 // Parts come from the 楽描き曼荼羅 part artwork: single-color shapes on transparency, recolored on draw.
 const PARTS: Record<PartKey, string> = {
+  dot_hollow: '点（中抜き）', petal_hollow: '花びら（中抜き）',
   dot: '点', spiral: '渦巻き', spiral_tail: '渦巻き（尾つき）', petal: '花びら', lotus: '蓮', spark: 'きらめき',
   ring_center: '花のメダリオン', ring_petal: '花びらの輪', ring_lotus: '蓮の輪', ring_outer: '外側の輪', dot_ring: '点の輪', ring_plain: 'シンプルな輪',
 }
-const partUrl = (part: PartKey) => `${import.meta.env.BASE_URL}assets/parts/${part}.png`
+// A new asset URL avoids reusing the thicker outline from browser caches.
+const partUrl = (part: PartKey) => {
+  const asset = part === 'dot_hollow' || part === 'petal_hollow' ? `${part}_thin` : part
+  return `${import.meta.env.BASE_URL}assets/parts/${asset}.png`
+}
 
 export type { Maker }
 export const emptyMaker = (): Maker => ({ bg: IVORY, layers: [], nextId: 1 })

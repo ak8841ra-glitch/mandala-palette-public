@@ -4,14 +4,17 @@ import { MAKER_LIMITS, MOTIFS, RINGS, newLayer, partSize, placementAngle, scaleA
 
 test('all twelve parts can be picked directly, with familiar motif and ring defaults', () => {
   const keys = [...MOTIFS, ...RINGS]
+  assert.equal(keys.length, 12)
   assert.equal(new Set(keys).size, 12)
+  assert.ok(MOTIFS.includes('dot_hollow') && MOTIFS.includes('petal_hollow'))
+  assert.ok(!keys.includes('ring_lotus') && !keys.includes('dot_ring'))
   for (const [i, part] of keys.entries()) {
     const layer = newLayer(i + 1, part, '#1244BC')
     assert.equal(layer.part, part)
     assert.equal(layer.id, i + 1)
     assert.equal(layer.color, '#1244BC')
-    assert.equal(layer.count, i < 6 ? 6 : 1)
-    assert.equal(partSize(layer), i < 6 ? 16 : 94)
+    assert.equal(layer.count, i < MOTIFS.length ? 6 : 1)
+    assert.equal(partSize(layer), i < MOTIFS.length ? 16 : 94)
   }
 })
 

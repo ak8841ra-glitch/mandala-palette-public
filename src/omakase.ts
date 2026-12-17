@@ -5,6 +5,7 @@ import { COLORS } from './palette'
 // which parts fill each role is random, so every press gives a different design.
 
 export type PartKey = 'dot' | 'spiral' | 'spiral_tail' | 'petal' | 'lotus' | 'spark'
+  | 'dot_hollow' | 'petal_hollow'
   | 'ring_center' | 'ring_petal' | 'ring_lotus' | 'ring_outer' | 'dot_ring' | 'ring_plain'
 export type Zone = 'center' | 'inner' | 'outer' | 'fill'
 export interface Layer { id: number; zone: Zone; part: PartKey; count: number; scale: number; radius: number; rotation: number; color: string }
