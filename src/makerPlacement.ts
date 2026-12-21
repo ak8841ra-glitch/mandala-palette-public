@@ -6,7 +6,7 @@ const LEGACY_BOX: Record<Zone, number> = { center: 34, inner: 20, outer: 13, fil
 
 export const MOTIFS: PartKey[] = ['petal', 'petal_hollow', 'lotus', 'dot', 'dot_hollow', 'spiral', 'spiral_tail', 'spark']
 export const RINGS: PartKey[] = ['ring_plain', 'ring_petal', 'ring_outer', 'ring_center']
-// Keep legacy rings available to saved works and existing おまかせ recipes.
+// Keep legacy rings available to saved works without offering them to new designs.
 const ALL_RINGS: PartKey[] = [...RINGS, 'ring_lotus', 'dot_ring']
 export const MAKER_LIMITS = { count: [1, 64], spread: [0, 50], size: [2, 180] } as const
 
