@@ -6,6 +6,7 @@ import { MOTIFS, RINGS, scaleAtSize } from './makerPlacement'
 
 export type PartKey = 'dot' | 'spiral' | 'spiral_tail' | 'petal' | 'lotus' | 'spark'
   | 'dot_hollow' | 'petal_hollow'
+  | 'blossom_open' | 'blossom_closed' | 'semicircle' | 'triangle' | 'square'
   | 'ring_center' | 'ring_petal' | 'ring_lotus' | 'ring_outer' | 'dot_ring' | 'ring_plain'
 export type Zone = 'center' | 'inner' | 'outer' | 'fill'
 export interface Layer { id: number; zone: Zone; part: PartKey; count: number; scale: number; radius: number; rotation: number; color: string }
@@ -55,7 +56,7 @@ const LIGHT_BACKGROUNDS = [IVORY, '#FFF2DF', '#F8E5EB', '#EDF0FF', '#E1F0E7', '#
 const DARK_BACKGROUNDS = [CHARCOAL, '#14213D', '#2D2350', '#15392F', '#432138', '#143C4B', '#452C22']
 // Effective tangential width in a repeated circle, relative to the part's box.
 // Use a little overlap for the thin/irregular shapes, instead of equally spaced stamps.
-const LINK_WIDTH = { dot: .98, lotus: .84, spiral_tail: .70, spark: .84 } as const
+const LINK_WIDTH = { dot: .98, lotus: .84, spiral_tail: .70, spark: .84, triangle: .92, square: .92 } as const
 type LinkPart = keyof typeof LINK_WIDTH
 const LINK_PARTS = Object.keys(LINK_WIDTH) as LinkPart[]
 type Slot = { zone: Zone; size: number; radius: number; count: number; role: number; phase?: number; frame?: true; lightAccent?: true; density?: number }
@@ -65,20 +66,17 @@ const motif = (zone: Zone, size: number, radius: number, count: number, role: nu
 const frame = (radius: number, role: number, count: number): Slot =>
   ({ zone: radius > 30 ? 'outer' : 'inner', size: 2 * radius, radius, count, role, frame: true })
 
-const CENTER_RINGS = RINGS.filter(part => part !== 'ring_outer')
-
 function enclosingLayer(slot: Slot, random: () => number) {
-  // In the two outer-frame recipes, give the decorative outer ring its own draw.
-  // All other layouts keep their existing mix, including enclosures with no ring part.
+  // Use the hand-drawn rings as one of several possible enclosing designs.
   const kind = slot.zone === 'outer'
-    ? pick(['outer_ring', 'outer_ring', 'outer_ring', 'ring', 'ring', 'outline', 'links', 'links'] as const, random)
+    ? pick(['outer_ring', 'outer_ring', 'outer_ring', 'geometry', 'geometry', 'outline', 'links', 'links'] as const, random)
     : pick(['ring', 'outline', 'links', 'links'] as const, random)
-  if (kind !== 'links') {
+  if (kind === 'outline' || kind === 'outer_ring' || kind === 'ring') {
     const part: PartKey = kind === 'outer_ring' ? 'ring_outer'
-      : kind === 'ring' ? pick(CENTER_RINGS, random) : 'dot_hollow'
+      : kind === 'ring' ? pick(RINGS.filter(part => part !== 'ring_outer'), random) : 'dot_hollow'
     return { part, zone: 'fill' as const, size: slot.size, count: 1, radius: 0 }
   }
-  const part = pick(LINK_PARTS, random)
+  const part = kind === 'geometry' ? pick(['triangle', 'square'] as const, random) : pick(LINK_PARTS, random)
   const chord = 2 * slot.radius * Math.sin(Math.PI / slot.count)
   const size = Math.max(2, chord / LINK_WIDTH[part] * 1.01)
   return { part, zone: slot.zone, size, count: slot.count, radius: slot.radius }
@@ -89,6 +87,7 @@ function enclosingLayer(slot: Slot, random: () => number) {
 const BODY_WIDTH: Record<string, number> = {
   dot: .98, dot_hollow: .98, lotus: .84, petal: .53, petal_hollow: .53,
   spiral: .68, spiral_tail: .70, spark: .84,
+  blossom_open: .92, blossom_closed: .56, semicircle: .92, triangle: .92, square: .92,
 }
 const body = (radius: number, count: number, role: number, density = 1.06, phase = 0): Slot =>
   ({ ...motif(radius > 30 ? 'outer' : 'inner', 0, radius, count, role, phase), density })
@@ -143,7 +142,7 @@ export function omakase(presets: Preset[], random = Math.random): Maker {
   const recipe = pick(RECIPES, random)
   const repeats = pick(recipe.repeats, random)
   const slots = recipe.slots(repeats)
-  // Preserve room for additional starting colors without bringing back legacy parts.
+  // Preserve room for additional starting colors without using retired parts.
   for (let role = slots.length; role < palette.length; role++) {
     slots.splice(-1, 0, motif('inner', 4.5, 13 + ((role - 4) % 4) * 6, repeats, role, 1))
   }

@@ -4,10 +4,10 @@ import type { Layer, PartKey, Zone } from './omakase'
 // The editor presents the same canvas-relative size range for every part.
 const LEGACY_BOX: Record<Zone, number> = { center: 34, inner: 20, outer: 13, fill: 94 }
 
-export const MOTIFS: PartKey[] = ['petal', 'petal_hollow', 'lotus', 'dot', 'dot_hollow', 'spiral', 'spiral_tail', 'spark']
+export const MOTIFS: PartKey[] = ['petal', 'petal_hollow', 'lotus', 'dot', 'dot_hollow', 'spiral', 'spiral_tail', 'spark', 'blossom_open', 'blossom_closed', 'semicircle', 'triangle', 'square']
 export const RINGS: PartKey[] = ['ring_plain', 'ring_petal', 'ring_outer', 'ring_center']
-// Keep legacy rings available to saved works without offering them to new designs.
-const ALL_RINGS: PartKey[] = [...RINGS, 'ring_lotus', 'dot_ring']
+// Preserve older ring artwork, including two retired shapes for existing shelf works.
+const ALL_RINGS: PartKey[] = ['ring_plain', 'ring_outer', 'ring_lotus', 'dot_ring', 'ring_petal', 'ring_center']
 export const MAKER_LIMITS = { count: [1, 64], spread: [0, 50], size: [2, 180] } as const
 
 export function partSize(layer: Pick<Layer, 'zone' | 'scale'>) {
@@ -25,4 +25,23 @@ export function newLayer(id: number, part: PartKey, color: string): Layer {
 
 export function placementAngle(layer: Pick<Layer, 'count' | 'rotation'>, index: number) {
   return 360 / layer.count * index + layer.rotation
+}
+
+// A light magnetic stop, not a quantized slider: ordinary angles remain selectable.
+// Also catch exact half-intervals of the current repeated pattern (e.g. 9 -> 20°).
+export function snapRotation(raw: number, count: number) {
+  const fixed = Math.min(360, Math.max(0, Math.round(raw / 15) * 15))
+  const fixedDistance = Math.abs(raw - fixed)
+  let best = fixedDistance <= 2 ? fixed : raw
+  let distance = fixedDistance <= 2 ? fixedDistance : Infinity
+  if (count > 1) {
+    const pitch = 180 / count
+    const repeated = Math.min(360, Math.max(0, Math.round(raw / pitch) * pitch))
+    const gap = Math.abs(raw - repeated)
+    if (gap <= Math.min(2, pitch / 4) && gap < distance) {
+      best = repeated
+      distance = gap
+    }
+  }
+  return best
 }

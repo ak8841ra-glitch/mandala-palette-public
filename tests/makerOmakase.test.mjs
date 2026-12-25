@@ -43,8 +43,7 @@ test('shuffle only uses the available picker parts and produces meaningfully dif
     const zones = new Set(flat.filter(layer => layer.part === part).map(layer => layer.zone))
     assert.ok(zones.size >= 2, part)
   }
-  assert.ok(works.some(work => work.layers.every(layer => !RINGS.includes(layer.part))))
-  assert.ok(works.some(work => work.layers.some(layer => RINGS.includes(layer.part))))
+  assert.ok(works.every(work => work.layers.every(layer => !['ring_lotus', 'dot_ring'].includes(layer.part))))
   const bg = new Set(works.map(work => work.bg))
   assert.ok(bg.size > 12)
   assert.ok([...bg].some(color => luminance(color) > .65))
@@ -57,24 +56,24 @@ test('every recipe draws an enclosure, not just a set of isolated radial stamps'
   const possibilities = new Set()
   let middle = false
   let outside = false
-  const visibleWidth = { dot: .98, lotus: .84, spiral_tail: .70, spark: .84 }
+  const visibleWidth = { dot: .98, lotus: .84, spiral_tail: .70, spark: .84, triangle: .92, square: .92 }
   for (let i = 0; i < 800; i++) {
     const work = omakase([], rng)
     const frame = work.layers.find(layer => {
       const size = partSize(layer)
-      if (layer.count === 1 && layer.radius === 0 && size >= 28 - 1e-9 && (RINGS.includes(layer.part) || layer.part === 'dot_hollow')) return true
+      if (layer.count === 1 && layer.radius === 0 && size >= 28 - 1e-9 && (layer.part === 'dot_hollow' || RINGS.includes(layer.part))) return true
       const width = visibleWidth[layer.part]
       const chord = 2 * layer.radius * Math.sin(Math.PI / layer.count)
       return width && layer.count >= 12 && layer.radius >= 14 && Math.abs(size * width / chord - 1.01) < 1e-8
     })
     assert.ok(frame, JSON.stringify(work))
-    possibilities.add(frame.count > 1 ? 'links' : frame.part === 'dot_hollow' ? 'outline' : 'ring')
+    possibilities.add(frame.count > 1 ? 'links' : 'outline')
     const frameRadius = frame.count > 1 ? frame.radius : partSize(frame) / 2
     if (frameRadius <= 23) middle = true
     if (frameRadius >= 38) outside = true
     assert.ok(work.layers.some(layer => layer.zone === 'center' && layer.count === 1))
   }
-  assert.deepEqual([...possibilities].sort(), ['links', 'outline', 'ring'])
+  assert.deepEqual([...possibilities].sort(), ['links', 'outline'])
   assert.ok(middle && outside)
 })
 
@@ -82,6 +81,7 @@ test('a primary motif band fills the tangential gaps even when the enclosure is 
   const widths = {
     dot: .98, dot_hollow: .98, lotus: .84, petal: .53, petal_hollow: .53,
     spiral: .68, spiral_tail: .70, spark: .84,
+    blossom_open: .92, blossom_closed: .56, semicircle: .92, triangle: .92, square: .92,
   }
   const targetDensities = [1.06, 1.08, 1.19, 1.025, 1.035, 1.21, 1.12]
   const acceptedShapes = new Set()
@@ -102,14 +102,13 @@ test('a primary motif band fills the tangential gaps even when the enclosure is 
     radii.add(body.radius)
     assert.ok(w.layers.some(layer => layer.id !== body.id && layer.count >= 12 && layer.radius > 0))
   }
-  assert.ok(acceptedShapes.size === 8 && radii.size >= 4)
+  assert.ok(acceptedShapes.size === MOTIFS.length && radii.size >= 4)
 })
 
-test('only the seven approved motifs can appear as a single centerpiece', () => {
+test('only approved motifs and center rings can appear as a single centerpiece', () => {
   const allowed = ['lotus', 'dot', 'dot_hollow', 'spark', 'ring_plain', 'ring_petal', 'ring_center']
   const solo = new Set()
   const rng = seeded(21180)
-  let outerRingSeen = false
   const repeated = new Set()
   for (let i = 0; i < 1600; i++) {
     const w = omakase([], rng)
@@ -119,35 +118,35 @@ test('only the seven approved motifs can appear as a single centerpiece', () => 
     assert.equal(focus[0].radius, 0)
     solo.add(focus[0].part)
     for (const layer of w.layers) {
-      if (layer.part === 'ring_outer') {
-        outerRingSeen = true
-        assert.ok(partSize(layer) >= 76 - 1e-9)
-      }
       if (layer.count > 1) repeated.add(layer.part)
     }
   }
   assert.deepEqual([...solo].sort(), allowed.sort())
-  assert.ok(outerRingSeen)
-  assert.ok(['petal', 'petal_hollow', 'spiral', 'spiral_tail'].every(part => repeated.has(part)))
+  assert.ok(['petal', 'petal_hollow', 'spiral', 'spiral_tail', 'blossom_open', 'blossom_closed', 'semicircle', 'triangle', 'square'].every(part => repeated.has(part)))
 })
 
-test('the outer ring is common enough to see, but no-ring arrangements still draw often', () => {
+test('hand-drawn rings, geometric outer enclosures, hollow-dot enclosures, and linked alternatives appear', () => {
   const rng = seeded(17283)
   const total = 6000
-  let outer = 0, noRing = 0, outerPlain = 0
+  let geometric = 0, circular = 0, other = 0, outerRing = 0
   for (let i = 0; i < total; i++) {
     const w = omakase([], rng)
-    const rim = w.layers.find(layer => layer.part === 'ring_outer')
-    if (rim) {
-      outer++
-      assert.ok(rim.count === 1 && partSize(rim) >= 76 - 1e-9)
-    }
-    if (w.layers.every(layer => !RINGS.includes(layer.part))) noRing++
-    if (w.layers.some(layer => layer.part === 'ring_plain' && partSize(layer) >= 76 - 1e-9)) outerPlain++
+    const rim = w.layers.find(layer => {
+      if (layer.radius < 38 || layer.count < 12) return false
+      if (!['triangle', 'square'].includes(layer.part)) return false
+      const chord = 2 * layer.radius * Math.sin(Math.PI / layer.count)
+      return Math.abs(partSize(layer) * .92 / chord - 1.01) < 1e-8
+    })
+    if (w.layers.some(layer => layer.part === 'ring_outer')) outerRing++
+    else if (rim) geometric++
+    else if (w.layers.some(layer => layer.part === 'dot_hollow' && layer.count === 1 && partSize(layer) >= 28)) circular++
+    else other++
+    assert.ok(w.layers.every(layer => MOTIFS.includes(layer.part) || RINGS.includes(layer.part)))
   }
-  assert.ok(outer / total > .105 && outer / total < .145, outer)
-  assert.ok(noRing / total > .28, noRing)
-  assert.ok(outerPlain / total > .02, outerPlain)
+  assert.ok(geometric / total > .055 && geometric / total < .20, geometric)
+  assert.ok(outerRing / total > .10 && outerRing / total < .16, outerRing)
+  assert.ok(circular / total > .16, circular)
+  assert.ok(other / total > .20, other)
 })
 
 test('picked colors are preserved when readable, with contrast even for custom colors', () => {
@@ -169,8 +168,8 @@ test('picked colors are preserved when readable, with contrast even for custom c
   }
 })
 
-test('previous lotus-ring and dot-ring shelf designs are not migrated or stripped', () => {
-  const layers = ['ring_lotus', 'dot_ring'].map((part, i) => newLayer(i + 1, part, '#333333'))
-  const shelf = snapshotWork(emptyShelf(), { bg: '#FFFFFF', layers, nextId: 3 }, [], true)
+test('previous retired ring shelf designs are not migrated or stripped', () => {
+  const layers = ['ring_lotus', 'dot_ring', 'ring_petal', 'ring_center', 'ring_plain', 'ring_outer'].map((part, i) => newLayer(i + 1, part, '#333333'))
+  const shelf = snapshotWork(emptyShelf(), { bg: '#FFFFFF', layers, nextId: layers.length + 1 }, [], true)
   assert.deepEqual(loadMakerShelf(JSON.parse(JSON.stringify(shelf))), shelf)
 })

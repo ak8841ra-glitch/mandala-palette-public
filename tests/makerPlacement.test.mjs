@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { MAKER_LIMITS, MOTIFS, RINGS, newLayer, partSize, placementAngle, scaleAtSize } from '../src/makerPlacement.ts'
+import { MAKER_LIMITS, MOTIFS, RINGS, newLayer, partSize, placementAngle, scaleAtSize, snapRotation } from '../src/makerPlacement.ts'
 
-test('all twelve parts can be picked directly, with familiar motif and ring defaults', () => {
+test('all thirteen individual parts and four hand-drawn rings can be picked directly', () => {
   const keys = [...MOTIFS, ...RINGS]
-  assert.equal(keys.length, 12)
-  assert.equal(new Set(keys).size, 12)
+  assert.equal(keys.length, 17)
+  assert.equal(new Set(keys).size, 17)
   assert.ok(MOTIFS.includes('dot_hollow') && MOTIFS.includes('petal_hollow'))
-  assert.ok(!keys.includes('ring_lotus') && !keys.includes('dot_ring'))
+  assert.ok(['blossom_open', 'blossom_closed', 'semicircle', 'triangle', 'square'].every(part => keys.includes(part)))
+  assert.ok(['ring_petal', 'ring_center', 'ring_plain', 'ring_outer'].every(part => RINGS.includes(part)))
+  assert.ok(['ring_lotus', 'dot_ring'].every(part => !keys.includes(part)))
   for (const [i, part] of keys.entries()) {
     const layer = newLayer(i + 1, part, '#1244BC')
     assert.equal(layer.part, part)
@@ -37,4 +39,18 @@ test('one through 64 copies share the same placement geometry for every part', (
   const angles = Array.from({ length: 64 }, (_, i) => placementAngle({ count: 64, rotation: 0 }, i))
   assert.equal(new Set(angles).size, 64)
   assert.ok(angles[63] < 360)
+})
+
+test('magnetic angles catch nearby 15 degree stops but leave other angles free', () => {
+  assert.equal(snapRotation(28.6, 1), 30)
+  assert.equal(snapRotation(46.5, 6), 45)
+  assert.equal(snapRotation(7.8, 1), 7.8)
+  assert.equal(snapRotation(358.4, 1), 360)
+  assert.equal(snapRotation(1.5, 1), 0)
+})
+test('the half step of a repeated pattern is exact, even when fractional', () => {
+  assert.equal(snapRotation(19.2, 9), 20)
+  assert.equal(snapRotation(39.4, 9), 40)
+  assert.equal(snapRotation(16.4, 11), 180 / 11)
+  assert.equal(snapRotation(53, 9), 53)
 })

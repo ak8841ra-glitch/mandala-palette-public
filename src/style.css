@@ -449,3 +449,13 @@ a { color: var(--ink); text-underline-offset: 3px; }
   .creator-shop { grid-template-columns: 1fr; }
 }
 @media (max-width: 520px) { .creator-section { padding: 64px 0; } }
+
+.maker-ring-heading { font-size: 14px; font-weight: 600; margin: 16px 0 8px; color: var(--ink-soft); }
+.maker-ring-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.maker-ring-grid .part-button { padding-inline: 3px; }
+.maker-ring-grid .part-button span:last-child { overflow-wrap: anywhere; }
+.maker-angle-snap { display: flex; align-items: center; gap: 7px; font-size: 14px; min-height: 30px; color: var(--ink); }
+.maker-angle-snap input { accent-color: var(--ink); width: 17px; height: 17px; margin: 0; }
+.maker-angle-hint { margin-top: 2px; }
+
+.slider-row:has(#layer-rotation) { grid-template-columns: 4em minmax(0, 1fr) 6ch; }

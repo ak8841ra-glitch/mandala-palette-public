@@ -13,10 +13,12 @@ import MakerLayerList from './MakerLayerList'
 import { moveLayer } from './makerLayers'
 import { HOLLOW_DOT_ICON, strokeHollowDot } from './makerHollowDot'
 import { fillHollowPetal, HOLLOW_PETAL_ICON } from './makerHollowPetal'
-import { MAKER_LIMITS, MOTIFS, RINGS, newLayer, partSize, placementAngle, scaleAtSize } from './makerPlacement'
+import { drawOutlinePart, isOutlinePart, outlinePartIcon } from './makerOutlineParts'
+import { MAKER_LIMITS, MOTIFS, RINGS, newLayer, partSize, placementAngle, scaleAtSize, snapRotation } from './makerPlacement'
 
 // Parts come from the 楽描き曼荼羅 part artwork: single-color shapes on transparency, recolored on draw.
 const PARTS: Record<PartKey, string> = {
+  blossom_open: '花弁（開き）', blossom_closed: '花弁（閉じ）', semicircle: '半円', triangle: '三角', square: '四角',
   dot_hollow: '点（中抜き）', petal_hollow: '花びら（中抜き）',
   dot: '点', spiral: '渦巻き', spiral_tail: '渦巻き（尾つき）', petal: '花びら', lotus: '蓮', spark: 'きらめき',
   ring_center: '花のメダリオン', ring_petal: '花びらの輪', ring_lotus: '蓮の輪', ring_outer: '外側の輪', dot_ring: '点の輪', ring_plain: 'シンプルな輪',
@@ -24,6 +26,7 @@ const PARTS: Record<PartKey, string> = {
 const partUrl = (part: PartKey) => {
   if (part === 'dot_hollow') return HOLLOW_DOT_ICON
   if (part === 'petal_hollow') return HOLLOW_PETAL_ICON
+  if (isOutlinePart(part)) return outlinePartIcon(part)
   return `${import.meta.env.BASE_URL}assets/parts/${part}.png`
 }
 
@@ -58,7 +61,7 @@ async function tint(cache: Tinted, part: PartKey, color: string) {
 // isCurrent lets a newer draw win when part images finish loading out of order.
 // highlightId fades the other layers, so a chip tap shows which part it means.
 async function draw(canvas: HTMLCanvasElement, maker: Maker, cache: Tinted, isCurrent = () => true, highlightId: number | null = null) {
-  const images = await Promise.all(maker.layers.map(layer => (layer.part === 'dot_hollow' || layer.part === 'petal_hollow') ? null : tint(cache, layer.part, layer.color)))
+  const images = await Promise.all(maker.layers.map(layer => (layer.part === 'dot_hollow' || layer.part === 'petal_hollow' || isOutlinePart(layer.part)) ? null : tint(cache, layer.part, layer.color)))
   if (!isCurrent()) return
   const W = canvas.width
   const ctx = canvas.getContext('2d')!
@@ -79,7 +82,8 @@ async function draw(canvas: HTMLCanvasElement, maker: Maker, cache: Tinted, isCu
       ctx.rotate(rad)
       if (image) ctx.drawImage(image, -w / 2, -h / 2, w, h)
       else if (layer.part === 'dot_hollow') strokeHollowDot(ctx, box, layer.color)
-      else fillHollowPetal(ctx, box, layer.color)
+      else if (layer.part === 'petal_hollow') fillHollowPetal(ctx, box, layer.color)
+      else if (isOutlinePart(layer.part)) drawOutlinePart(ctx, layer.part, box, layer.color)
       ctx.restore()
     }
   })
@@ -126,12 +130,13 @@ function Swatches({ colors, value, onPick, label, custom, partGrid = false, onCu
 const partIcon = (part: PartKey, color = 'currentColor') => <span className="part-icon" aria-hidden="true"
   style={{ background: color, maskImage: `url(${partUrl(part)})`, WebkitMaskImage: `url(${partUrl(part)})` }} />
 
-function Slider({ id, label, min, max, step, value, onChange, unit }: {
-  id: string; label: string; min: number; max: number; step: number; value: number; unit?: string; onChange: (value: number, group?: symbol) => void
+function Slider({ id, label, min, max, step, value, onChange, unit, snap }: {
+  id: string; label: string; min: number; max: number; step: number; value: number; unit?: string; snap?: (value: number) => number; onChange: (value: number, group?: symbol) => void
 }) {
   const gesture = useRef<symbol | undefined>(undefined)
   const activePointer = useRef<number | null>(null)
-  function endGesture() { gesture.current = undefined; activePointer.current = null }
+  const keyboard = useRef(false)
+  function endGesture() { gesture.current = undefined; activePointer.current = null; keyboard.current = false }
   useEffect(() => {
     const release = (event: PointerEvent) => { if (event.pointerId === activePointer.current) endGesture() }
     window.addEventListener('pointerup', release)
@@ -147,13 +152,19 @@ function Slider({ id, label, min, max, step, value, onChange, unit }: {
     <label htmlFor={id}>{label}</label>
     <input id={id} type="range" min={min} max={max} step={step} value={value}
       onPointerDown={event => {
-        if (event.button === 0) { activePointer.current = event.pointerId; gesture.current = Symbol() }
+        if (event.button === 0) { keyboard.current = false; activePointer.current = event.pointerId; gesture.current = Symbol() }
       }}
       onKeyDown={event => {
-        if (!event.repeat && /^(Arrow(Up|Down|Left|Right)|PageUp|PageDown|Home|End)$/.test(event.key)) gesture.current = Symbol()
+        if (/^(Arrow(Up|Down|Left|Right)|PageUp|PageDown|Home|End)$/.test(event.key)) {
+          keyboard.current = true
+          if (!event.repeat) gesture.current = Symbol()
+        }
       }}
       onKeyUp={endGesture} onBlur={endGesture}
-      onChange={event => onChange(Number(event.target.value), gesture.current)} />
+      onChange={event => {
+        const raw = Number(event.target.value)
+        onChange(snap && !keyboard.current ? snap(raw) : raw, gesture.current)
+      }} />
     {unit !== undefined && <span className="slider-value" aria-hidden="true">{Number(value.toFixed(1))}{unit}</span>}
   </div>
 }
@@ -173,6 +184,7 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
   }, [maker])
   const preview = huePreview?.original === maker ? huePreview.shifted : null
   const visibleMaker = preview ?? maker
+  const [angleSnap, setAngleSnap] = useState(true)
   const [selectedId, setSelectedId] = useState<number | null>(maker.layers.at(-1)?.id ?? null)
   const [confirm, setConfirm] = useState<'reset' | 'omakase' | null>(null)
   // What a confirmed おまかせ replacement will do: a fresh design, or a step through the history.
@@ -339,7 +351,14 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
       <h2>1. パーツを置く</h2>
       <p className="hint">好きな模様を選んで、置いたあとに大きさ・広がり・数を調整できます。</p>
       <div className="part-grid" role="group" aria-label="パーツ一覧">
-        {[...MOTIFS, ...RINGS].map(part => <button key={part} type="button" className="part-button" onClick={() => add(part)}>
+        {MOTIFS.map(part => <button key={part} type="button" className="part-button" onClick={() => add(part)}>
+          {partIcon(part)}
+          <span>{PARTS[part]}</span>
+        </button>)}
+      </div>
+      <h3 className="maker-ring-heading">できあがった模様（手描きの輪）</h3>
+      <div className="part-grid maker-ring-grid" role="group" aria-label="手描きの輪">
+        {RINGS.map(part => <button key={part} type="button" className="part-button" onClick={() => add(part)}>
           {partIcon(part)}
           <span>{PARTS[part]}</span>
         </button>)}
@@ -386,7 +405,11 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
         <Slider id="layer-count" label="数" min={MAKER_LIMITS.count[0]} max={MAKER_LIMITS.count[1]} step={1}
           value={selected.count} unit="こ" onChange={(count, group) => update({ count }, group)} />
         <p className="hint">広がりが0%だと中心に重なり、50%だと模様の中心が画面のふちまで届きます。</p>
-        <Slider id="layer-rotation" label="向き" min={0} max={360} step={1} value={selected.rotation} onChange={(rotation, group) => update({ rotation }, group)} />
+        <Slider id="layer-rotation" label="向き" min={0} max={360} step={.1} value={selected.rotation} unit="°"
+          snap={angleSnap ? raw => snapRotation(raw, selected.count) : undefined}
+          onChange={(rotation, group) => update({ rotation }, group)} />
+        <label className="maker-angle-snap"><input type="checkbox" checked={angleSnap} onChange={event => setAngleSnap(event.target.checked)} /> 角度を吸着させる</label>
+        <p className="hint maker-angle-hint">15°刻みや、数に応じた半コマの角度に近づくとピタッと揃います。細かく調整したいときは吸着をオフに。</p>
         <div className="control-row">
           <button type="button" onClick={duplicate}>このパーツを複製</button>
           <button type="button" className="delete-card" onClick={() => {
