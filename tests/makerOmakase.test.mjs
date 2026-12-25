@@ -56,7 +56,7 @@ test('every recipe draws an enclosure, not just a set of isolated radial stamps'
   const possibilities = new Set()
   let middle = false
   let outside = false
-  const visibleWidth = { dot: .98, lotus: .84, spiral_tail: .70, spark: .84, triangle: .92, square: .92 }
+  const visibleWidth = { dot: .98, lotus: .84, spiral_tail: .70, spark: .84, triangle: .92, triangle_inverted: .92, square: .92 }
   for (let i = 0; i < 800; i++) {
     const work = omakase([], rng)
     const frame = work.layers.find(layer => {
@@ -81,7 +81,7 @@ test('a primary motif band fills the tangential gaps even when the enclosure is 
   const widths = {
     dot: .98, dot_hollow: .98, lotus: .84, petal: .53, petal_hollow: .53,
     spiral: .68, spiral_tail: .70, spark: .84,
-    blossom_open: .92, blossom_closed: .56, semicircle: .92, triangle: .92, square: .92,
+    blossom_open: .92, blossom_open_narrow: .57, blossom_closed: .56, blossom_closed_wide: .86, semicircle: .92, triangle: .92, triangle_inverted: .92, square: .92,
   }
   const targetDensities = [1.06, 1.08, 1.19, 1.025, 1.035, 1.21, 1.12]
   const acceptedShapes = new Set()
@@ -122,7 +122,7 @@ test('only approved motifs and center rings can appear as a single centerpiece',
     }
   }
   assert.deepEqual([...solo].sort(), allowed.sort())
-  assert.ok(['petal', 'petal_hollow', 'spiral', 'spiral_tail', 'blossom_open', 'blossom_closed', 'semicircle', 'triangle', 'square'].every(part => repeated.has(part)))
+  assert.ok(['petal', 'petal_hollow', 'spiral', 'spiral_tail', 'blossom_open', 'blossom_open_narrow', 'blossom_closed', 'blossom_closed_wide', 'semicircle', 'triangle', 'triangle_inverted', 'square'].every(part => repeated.has(part)))
 })
 
 test('hand-drawn rings, geometric outer enclosures, hollow-dot enclosures, and linked alternatives appear', () => {
@@ -133,7 +133,7 @@ test('hand-drawn rings, geometric outer enclosures, hollow-dot enclosures, and l
     const w = omakase([], rng)
     const rim = w.layers.find(layer => {
       if (layer.radius < 38 || layer.count < 12) return false
-      if (!['triangle', 'square'].includes(layer.part)) return false
+      if (!['triangle', 'triangle_inverted', 'square'].includes(layer.part)) return false
       const chord = 2 * layer.radius * Math.sin(Math.PI / layer.count)
       return Math.abs(partSize(layer) * .92 / chord - 1.01) < 1e-8
     })

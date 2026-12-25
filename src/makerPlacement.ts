@@ -4,7 +4,13 @@ import type { Layer, PartKey, Zone } from './omakase'
 // The editor presents the same canvas-relative size range for every part.
 const LEGACY_BOX: Record<Zone, number> = { center: 34, inner: 20, outer: 13, fill: 94 }
 
-export const MOTIFS: PartKey[] = ['petal', 'petal_hollow', 'lotus', 'dot', 'dot_hollow', 'spiral', 'spiral_tail', 'spark', 'blossom_open', 'blossom_closed', 'semicircle', 'triangle', 'square']
+// Four groups of four; the completed motifs have their own fifth row.
+export const MOTIFS: PartKey[] = [
+  'dot', 'dot_hollow', 'petal', 'petal_hollow',
+  'blossom_open_narrow', 'blossom_open', 'blossom_closed', 'blossom_closed_wide',
+  'semicircle', 'triangle', 'triangle_inverted', 'square',
+  'lotus', 'spiral', 'spiral_tail', 'spark',
+]
 export const RINGS: PartKey[] = ['ring_plain', 'ring_petal', 'ring_outer', 'ring_center']
 // Preserve older ring artwork, including two retired shapes for existing shelf works.
 const ALL_RINGS: PartKey[] = ['ring_plain', 'ring_outer', 'ring_lotus', 'dot_ring', 'ring_petal', 'ring_center']

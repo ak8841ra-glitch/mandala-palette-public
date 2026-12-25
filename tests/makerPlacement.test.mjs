@@ -2,12 +2,17 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { MAKER_LIMITS, MOTIFS, RINGS, newLayer, partSize, placementAngle, scaleAtSize, snapRotation } from '../src/makerPlacement.ts'
 
-test('all thirteen individual parts and four hand-drawn rings can be picked directly', () => {
+test('all sixteen individual parts and four hand-drawn rings can be picked directly', () => {
   const keys = [...MOTIFS, ...RINGS]
-  assert.equal(keys.length, 17)
-  assert.equal(new Set(keys).size, 17)
+  assert.equal(keys.length, 20)
+  assert.equal(new Set(keys).size, 20)
   assert.ok(MOTIFS.includes('dot_hollow') && MOTIFS.includes('petal_hollow'))
-  assert.ok(['blossom_open', 'blossom_closed', 'semicircle', 'triangle', 'square'].every(part => keys.includes(part)))
+  assert.deepEqual(MOTIFS, [
+    'dot', 'dot_hollow', 'petal', 'petal_hollow',
+    'blossom_open_narrow', 'blossom_open', 'blossom_closed', 'blossom_closed_wide',
+    'semicircle', 'triangle', 'triangle_inverted', 'square',
+    'lotus', 'spiral', 'spiral_tail', 'spark',
+  ])
   assert.ok(['ring_petal', 'ring_center', 'ring_plain', 'ring_outer'].every(part => RINGS.includes(part)))
   assert.ok(['ring_lotus', 'dot_ring'].every(part => !keys.includes(part)))
   for (const [i, part] of keys.entries()) {

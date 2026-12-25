@@ -22,7 +22,7 @@ function sameArtwork(a: Maker, b: Maker) {
       const other = b.layers[index]!
       return layer.id === other.id && layer.zone === other.zone && layer.part === other.part &&
         layer.count === other.count && layer.scale === other.scale && layer.radius === other.radius &&
-        layer.rotation === other.rotation && layer.color.toLowerCase() === other.color.toLowerCase()
+        layer.rotation === other.rotation && layer.strokeWidth === other.strokeWidth && layer.color.toLowerCase() === other.color.toLowerCase()
     })
 }
 

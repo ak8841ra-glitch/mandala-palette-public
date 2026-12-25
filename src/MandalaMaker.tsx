@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode, Ref } from 'react'
 import { FAMILIES } from './palette'
-import { SavedResult, loadImage, saveCanvas, shareCanvas, today } from './save'
+import { SavedResult, loadImage, saveCanvas, saveFile, shareCanvas, today } from './save'
 import type { Saved } from './save'
+import { NORMAL_SIZE, PRINT_SIZE, PRINT_DPI, canvasPrintPdf } from './makerPrint'
 import { CHARCOAL, IVORY, omakase } from './omakase'
 import type { Layer, Maker, PartKey, Preset } from './omakase'
 import { emptyShuffle } from './makerHistory'
@@ -14,19 +15,24 @@ import { moveLayer } from './makerLayers'
 import { HOLLOW_DOT_ICON, strokeHollowDot } from './makerHollowDot'
 import { fillHollowPetal, HOLLOW_PETAL_ICON } from './makerHollowPetal'
 import { drawOutlinePart, isOutlinePart, outlinePartIcon } from './makerOutlineParts'
+import { drawGeometricRing, isGeometricRing, ringIcon } from './makerRingGeometry'
+import { drawTracedPart, isTracedPart, originalStrokeWidth, strokePixels, supportsStrokeWidth } from './makerStrokeParts'
 import { MAKER_LIMITS, MOTIFS, RINGS, newLayer, partSize, placementAngle, scaleAtSize, snapRotation } from './makerPlacement'
 
 // Parts come from the 楽描き曼荼羅 part artwork: single-color shapes on transparency, recolored on draw.
 const PARTS: Record<PartKey, string> = {
-  blossom_open: '花弁（開き）', blossom_closed: '花弁（閉じ）', semicircle: '半円', triangle: '三角', square: '四角',
-  dot_hollow: '点（中抜き）', petal_hollow: '花びら（中抜き）',
-  dot: '点', spiral: '渦巻き', spiral_tail: '渦巻き（尾つき）', petal: '花びら', lotus: '蓮', spark: 'きらめき',
-  ring_center: '花のメダリオン', ring_petal: '花びらの輪', ring_lotus: '蓮の輪', ring_outer: '外側の輪', dot_ring: '点の輪', ring_plain: 'シンプルな輪',
+  blossom_open_narrow: '花弁（開・細）', blossom_open: '花弁（開・太）',
+  blossom_closed: '花弁（閉・細）', blossom_closed_wide: '花弁（閉・太）',
+  semicircle: '半円', triangle: '三角', triangle_inverted: '逆三角', square: '四角',
+  dot_hollow: '点（中抜き）', petal_hollow: 'しずく（中抜き）',
+  dot: '点', spiral: '渦巻き', spiral_tail: '渦巻き（尾つき）', petal: 'しずく', lotus: '蓮', spark: 'きらめき',
+  ring_center: '花紋', ring_petal: '花の輪', ring_lotus: '蓮の輪', ring_outer: '幾何学の輪', dot_ring: '点の輪', ring_plain: '二重輪',
 }
 const partUrl = (part: PartKey) => {
   if (part === 'dot_hollow') return HOLLOW_DOT_ICON
   if (part === 'petal_hollow') return HOLLOW_PETAL_ICON
   if (isOutlinePart(part)) return outlinePartIcon(part)
+  if (isGeometricRing(part)) return ringIcon(part)
   return `${import.meta.env.BASE_URL}assets/parts/${part}.png`
 }
 
@@ -61,7 +67,7 @@ async function tint(cache: Tinted, part: PartKey, color: string) {
 // isCurrent lets a newer draw win when part images finish loading out of order.
 // highlightId fades the other layers, so a chip tap shows which part it means.
 async function draw(canvas: HTMLCanvasElement, maker: Maker, cache: Tinted, isCurrent = () => true, highlightId: number | null = null) {
-  const images = await Promise.all(maker.layers.map(layer => (layer.part === 'dot_hollow' || layer.part === 'petal_hollow' || isOutlinePart(layer.part)) ? null : tint(cache, layer.part, layer.color)))
+  const images = await Promise.all(maker.layers.map(layer => (layer.part === 'dot_hollow' || layer.part === 'petal_hollow' || isOutlinePart(layer.part) || isGeometricRing(layer.part) || isTracedPart(layer.part)) ? null : tint(cache, layer.part, layer.color)))
   if (!isCurrent()) return
   const W = canvas.width
   const ctx = canvas.getContext('2d')!
@@ -70,6 +76,7 @@ async function draw(canvas: HTMLCanvasElement, maker: Maker, cache: Tinted, isCu
   maker.layers.forEach((layer, index) => {
     const image = images[index]!
     const box = partSize(layer) / 100 * W
+    const fixedPixels = strokePixels(layer.strokeWidth, W)
     const fit = image ? box / Math.max(image.width, image.height) : 0
     const w = (image?.width ?? 0) * fit, h = (image?.height ?? 0) * fit
     ctx.globalAlpha = highlightId === null || highlightId === layer.id ? 1 : .15
@@ -81,9 +88,11 @@ async function draw(canvas: HTMLCanvasElement, maker: Maker, cache: Tinted, isCu
       ctx.translate(W / 2 + r * Math.sin(rad), W / 2 - r * Math.cos(rad))
       ctx.rotate(rad)
       if (image) ctx.drawImage(image, -w / 2, -h / 2, w, h)
-      else if (layer.part === 'dot_hollow') strokeHollowDot(ctx, box, layer.color)
-      else if (layer.part === 'petal_hollow') fillHollowPetal(ctx, box, layer.color)
-      else if (isOutlinePart(layer.part)) drawOutlinePart(ctx, layer.part, box, layer.color)
+      else if (layer.part === 'dot_hollow') strokeHollowDot(ctx, box, layer.color, fixedPixels)
+      else if (layer.part === 'petal_hollow' && fixedPixels === undefined) fillHollowPetal(ctx, box, layer.color)
+      else if (isOutlinePart(layer.part)) drawOutlinePart(ctx, layer.part, box, layer.color, fixedPixels)
+      else if (isGeometricRing(layer.part)) drawGeometricRing(ctx, layer.part, box, layer.color, fixedPixels)
+      else if (isTracedPart(layer.part)) drawTracedPart(ctx, layer.part, box, layer.color, fixedPixels)
       ctx.restore()
     }
   })
@@ -265,6 +274,10 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
 
   function update(patch: Partial<Layer>, group?: symbol) {
     if (!selected) return
+    // Freeze proportional line width on the first resize of a pre-existing work.
+    if (patch.scale !== undefined && patch.scale !== selected.scale && supportsStrokeWidth(selected.part) && selected.strokeWidth === undefined) {
+      patch = { ...patch, strokeWidth: originalStrokeWidth(selected.part, partSize(selected)) }
+    }
     onMaker({ ...maker, layers: maker.layers.map(layer => layer.id === selected.id ? { ...layer, ...patch } : layer) }, group)
   }
 
@@ -280,6 +293,7 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
 
   function add(part: PartKey) {
     const layer = newLayer(maker.nextId, part, lastColor)
+    if (supportsStrokeWidth(part)) layer.strokeWidth = originalStrokeWidth(part, partSize(layer))
     onMaker({ ...maker, layers: [...maker.layers, layer], nextId: maker.nextId + 1 })
     setSelectedId(layer.id)
   }
@@ -303,19 +317,25 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
     setHighlightId(null)
   }
 
-  async function exportImage(share: boolean) {
+  async function exportImage(mode: 'normal' | 'share' | 'print-png' | 'print-pdf') {
     if (!maker.layers.length || preview || exporting) return
     setExporting(true)
     setError('')
+    const print = mode === 'print-png' || mode === 'print-pdf'
+    // Render directly at the chosen final resolution, not an enlarged preview.
+    const out = document.createElement('canvas')
+    out.width = out.height = print ? PRINT_SIZE : NORMAL_SIZE
     try {
-      const out = document.createElement('canvas')
-      out.width = out.height = 1200
       await draw(out, maker, cache.current)
-      const { file } = today('mandala-art')
-      if (share) await shareCanvas(out, file, '曼荼羅palette')
-      else setSaved(await saveCanvas(out, file))
-    } catch { setError(share ? '画像を共有できませんでした。「画像で保存」から投稿できます。' : '画像を保存できませんでした。もう一度お試しください。') }
-    finally { setExporting(false) }
+      const { file } = today(print ? 'mandala-art-print' : 'mandala-art')
+      if (mode === 'share') await shareCanvas(out, file, '曼荼羅palette')
+      else if (mode === 'print-pdf') setSaved(saveFile(await canvasPrintPdf(out, file.replace(/\.png$/, '-A4.pdf'))))
+      else setSaved(await saveCanvas(out, file, print ? PRINT_DPI : undefined))
+    } catch { setError(mode === 'share' ? '画像を共有できませんでした。「画像で保存」から投稿できます。' : '保存できませんでした。もう一度お試しください。') }
+    finally {
+      out.width = out.height = 1
+      setExporting(false)
+    }
   }
 
   const index = maker.layers.findIndex(layer => layer.id === selected?.id)
@@ -356,8 +376,8 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
           <span>{PARTS[part]}</span>
         </button>)}
       </div>
-      <h3 className="maker-ring-heading">できあがった模様（手描きの輪）</h3>
-      <div className="part-grid maker-ring-grid" role="group" aria-label="手描きの輪">
+      <h3 className="maker-ring-heading">輪</h3>
+      <div className="part-grid maker-ring-grid" role="group" aria-label="輪">
         {RINGS.map(part => <button key={part} type="button" className="part-button" onClick={() => add(part)}>
           {partIcon(part)}
           <span>{PARTS[part]}</span>
@@ -400,6 +420,9 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
         <Swatches colors={[]} partGrid value={selected.color} onPick={pickPartColor} onCustomCommit={pickPartColor} label="パーツの色" custom="好きな色を選ぶ" />
         <Slider id="layer-scale" label="大きさ" min={MAKER_LIMITS.size[0]} max={MAKER_LIMITS.size[1]} step={.1}
           value={Number(partSize(selected).toFixed(1))} unit="%" onChange={(size, group) => update({ scale: scaleAtSize(selected, size) }, group)} />
+        {supportsStrokeWidth(selected.part) && <Slider id="layer-stroke" label="線の太さ" min={.3} max={Math.max(36, Math.ceil(selected.strokeWidth ?? originalStrokeWidth(selected.part, partSize(selected))))}
+          step={.1} value={selected.strokeWidth ?? originalStrokeWidth(selected.part, partSize(selected))} unit="px"
+          onChange={(strokeWidth, group) => update({ strokeWidth }, group)} />}
         <Slider id="layer-radius" label="広がり" min={MAKER_LIMITS.spread[0]} max={MAKER_LIMITS.spread[1]} step={1}
           value={selected.radius} unit="%" onChange={(radius, group) => update({ radius }, group)} />
         <Slider id="layer-count" label="数" min={MAKER_LIMITS.count[0]} max={MAKER_LIMITS.count[1]} step={1}
@@ -430,9 +453,18 @@ export default function MandalaMaker({ maker, onMaker: setMaker, presets, shuffl
         setHuePreview(null); setHighlightId(null); onMaker(next)
       }} />
       <div className="image-export-actions">
-        <button type="button" className="button-primary" disabled={!maker.layers.length || !!preview || exporting} onClick={() => exportImage(false)}>画像で保存</button>
-        <button type="button" className="button-quiet" disabled={!maker.layers.length || !!preview || exporting} onClick={() => exportImage(true)}>シェア</button>
+        <button type="button" className="button-primary" disabled={!maker.layers.length || !!preview || exporting} onClick={() => exportImage('normal')}>画像で保存</button>
+        <button type="button" className="button-quiet" disabled={!maker.layers.length || !!preview || exporting} onClick={() => exportImage('share')}>シェア</button>
       </div>
+      <div className="maker-print-actions">
+        <p className="hint">印刷したいときは</p>
+        <div className="image-export-actions">
+          <button type="button" className="button-quiet" disabled={!maker.layers.length || !!preview || exporting} onClick={() => exportImage('print-png')}>印刷用画像（2400px）</button>
+          <button type="button" className="button-quiet" disabled={!maker.layers.length || !!preview || exporting} onClick={() => exportImage('print-pdf')}>A4 PDFで保存</button>
+        </div>
+        <p className="hint">通常画像は1200px。印刷用は2400px、A4 PDFは19cm四方・余白つき。</p>
+      </div>
+      {exporting && <p className="hint" role="status">保存用の画像を準備しています…</p>}
       {saved && <SavedResult saved={saved} title="曼荼羅palette" />}
       {error && <p role="alert">{error}</p>}
       {confirm === 'reset' ? <div className="confirm-fresh" role="alertdialog" aria-labelledby="reset-text">

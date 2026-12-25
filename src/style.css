@@ -241,8 +241,13 @@ a { color: var(--ink); text-underline-offset: 3px; }
 .maker-empty p { margin: 0; }
 .maker-panel { margin: 0 auto 16px; padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); text-align: left; }
 .maker-panel h2 { font-family: var(--font-ui); font-size: 14px; font-weight: 700; letter-spacing: .04em; margin-bottom: 10px; }
-.part-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.part-button { flex-direction: column; gap: 6px; min-height: 0; padding: 10px 4px; border-radius: 14px; font-size: 11px; color: var(--ink-soft); }
+.part-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.part-button { flex-direction: column; gap: 3px; min-width: 0; min-height: 64px; padding: 5px 3px; border-radius: 12px; font-size: 12px; line-height: 1.2; letter-spacing: 0; color: var(--ink-soft); }
+.part-button .part-icon { width: 36px; height: 36px; flex-shrink: 0; }
+.part-button span:last-child { display: flex; align-items: center; justify-content: center; min-height: 2.4em; width: 100%; overflow-wrap: anywhere; text-align: center; }
+/* Keep all 17 choices visible together when the picker is scrolled into view. */
+.maker-panel:has(.part-grid) { padding: 12px; }
+.maker-panel:has(.part-grid) > .hint { margin-bottom: 10px; }
 .part-icon { display: block; width: 44px; height: 44px; background: var(--ink); mask-size: contain; mask-repeat: no-repeat; mask-position: center; -webkit-mask-size: contain; -webkit-mask-repeat: no-repeat; -webkit-mask-position: center; }
 .layer-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .layer-chips button { gap: 6px; min-height: 36px; padding: 4px 12px; font-size: 12px; }
@@ -450,7 +455,7 @@ a { color: var(--ink); text-underline-offset: 3px; }
 }
 @media (max-width: 520px) { .creator-section { padding: 64px 0; } }
 
-.maker-ring-heading { font-size: 14px; font-weight: 600; margin: 16px 0 8px; color: var(--ink-soft); }
+.maker-ring-heading { font-size: 14px; font-weight: 600; margin: 10px 0 6px; color: var(--ink-soft); }
 .maker-ring-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .maker-ring-grid .part-button { padding-inline: 3px; }
 .maker-ring-grid .part-button span:last-child { overflow-wrap: anywhere; }
@@ -459,3 +464,10 @@ a { color: var(--ink); text-underline-offset: 3px; }
 .maker-angle-hint { margin-top: 2px; }
 
 .slider-row:has(#layer-rotation) { grid-template-columns: 4em minmax(0, 1fr) 6ch; }
+
+.slider-row:has(#layer-stroke) { grid-template-columns: 4.7em minmax(0, 1fr) 6ch; }
+
+.maker-print-actions { width: 100%; text-align: center; padding: 8px 0 0; }
+.maker-print-actions > .hint { margin: 0 0 6px; }
+.maker-print-actions > .hint:last-child { margin: 6px 0 0; }
+.maker-print-actions .image-export-actions button { padding-inline: 12px; font-size: 13px; }
