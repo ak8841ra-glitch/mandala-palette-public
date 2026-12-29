@@ -14,8 +14,9 @@ type Design = typeof designs[number]
 
 // People never leave the site to print or save: following a link to a PDF strands them on phones
 // (a new tab has no way back, and the home-screen app has no back button at all).
-// So a design opens in a print view inside the site. Printing uses the browser's own print, and
-// saving hands the file to the phone's share sheet (which offers Print and Save to Files too).
+// So a design opens in a view inside the site, and the A4 PDF goes to the phone's share sheet,
+// whose Print prints it at the right size. (The page's own print is not offered: the home-screen
+// app on iPhone ignores it, and Safari splits the page and adds margins.)
 // The files are fetched as soon as the view opens, so the share can start straight from the tap.
 async function saveFile(blob: Blob | undefined, url: string, name: string) {
   const link = document.createElement('a')
@@ -44,9 +45,8 @@ function PrintView({ design, onClose }: { design: Design; onClose: () => void })
     for (const [key, url] of [['pdf', pdf], ['png', png]] as const)
       fetch(url).then(response => response.ok ? response.blob() : undefined)
         .then(blob => { if (live && blob) setFiles(old => ({ ...old, [key]: blob })) }).catch(() => {})
-    document.body.classList.add('gallery-printing')
     window.scrollTo({ top: 0, behavior: 'instant' })
-    return () => { live = false; document.body.classList.remove('gallery-printing') }
+    return () => { live = false }
   }, [pdf, png])
 
   return <section className="gallery-print" aria-labelledby="gallery-print-title">
@@ -55,13 +55,11 @@ function PrintView({ design, onClose }: { design: Design; onClose: () => void })
       <h2 id="gallery-print-title">{design.level}の図案</h2>
       <img src={png} alt={design.alt} width="2000" height="2000" />
       <div className="gallery-actions">
-        <button type="button" className="button-primary" onClick={() => window.print()}>印刷する</button>
-        <button type="button" className="gallery-secondary" onClick={() => saveFile(files.pdf, pdf, `mandala-nurie-${design.id}.pdf`)}>PDFを保存</button>
+        <button type="button" className="button-primary" onClick={() => saveFile(files.pdf, pdf, `mandala-nurie-${design.id}.pdf`)}>PDFで印刷・保存</button>
         <button type="button" className="gallery-secondary" onClick={() => saveFile(files.png, png, `mandala-nurie-${design.id}.png`)}>画像を保存</button>
       </div>
-      <p className="hint">印刷すると、A4の紙に19cm四方で出ます。</p>
+      <p className="hint">スマホでは、開いたメニューの「プリント」から印刷できます。<br />A4の紙に19cm四方で出ます。</p>
     </div>
-    <div className="gallery-print-page" aria-hidden="true"><img src={png} alt="" /></div>
   </section>
 }
 
