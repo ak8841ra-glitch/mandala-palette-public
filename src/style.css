@@ -489,3 +489,17 @@ a { color: var(--ink); text-underline-offset: 3px; }
 .gallery-all { margin: 28px 0 0; text-align: center; font-size: 13px; }
 .gallery-all a { color: var(--ink-soft); }
 .gallery-group .exhibit-heading { margin-inline: auto; text-align: center; }
+.gallery-actions button { width: 100%; min-height: 44px; font-size: 14px; }
+.gallery-print { margin: 4px auto 48px; }
+.gallery-print-inner { max-width: 560px; margin: 0 auto; text-align: center; }
+.gallery-print-inner .back-button { display: block; margin-bottom: 8px; }
+.gallery-print-inner h2 { margin: 8px 0 18px; font-size: 22px; }
+.gallery-print-inner img { width: 100%; height: auto; margin-bottom: 18px; background: #fff; border: 1px solid var(--line); }
+.gallery-print-page { display: none; }
+@media print {
+  @page { size: A4; margin: 0; }
+  body.gallery-printing * { visibility: hidden; }
+  body.gallery-printing { background: #fff; }
+  body.gallery-printing .gallery-print-page { display: block; position: fixed; left: 10.5mm; top: 40mm; width: 189mm; visibility: visible; }
+  body.gallery-printing .gallery-print-page img { display: block; width: 189mm; height: 189mm; visibility: visible; }
+}
