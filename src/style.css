@@ -488,3 +488,4 @@ a { color: var(--ink); text-underline-offset: 3px; }
 .gallery-secondary { border: 1px solid var(--line-strong); color: var(--ink); background: transparent; }
 .gallery-all { margin: 28px 0 0; text-align: center; font-size: 13px; }
 .gallery-all a { color: var(--ink-soft); }
+.gallery-group .exhibit-heading { margin-inline: auto; text-align: center; }

@@ -1,4 +1,5 @@
-// The gallery: coloring pages drawn in the atelier, free to print or save.
+// The gallery: line-art designs drawn in the atelier, free to print or save.
+// Grouped by use (coloring now; tracing pages can join as another group).
 // Each page comes as a one-page A4 PDF (19 cm square, ready to print) and as a full-size image.
 const base = `${import.meta.env.BASE_URL}assets/gallery/`
 
@@ -16,10 +17,12 @@ export default function GalleryRoom({ onHome }: { onHome: () => void }) {
     </nav>
     <div className="gallery-intro">
       <p className="exhibit-number">GALLERY</p>
-      <h1 id="gallery-title">塗り絵の図案</h1>
-      <p>曼荼羅paletteのアトリエでつくった線画です。<br />印刷して、好きな色で塗ってみてください。</p>
+      <h1 id="gallery-title">印刷して楽しむ図案</h1>
+      <p>曼荼羅paletteのアトリエでつくった線画です。<br />印刷やダウンロードをして、自由に使ってください。</p>
       <p className="hint">PDFはA4・19cm四方。家のプリンターで、そのまま印刷できます。</p>
     </div>
+    <section className="gallery-group" aria-labelledby="gallery-nurie">
+    <div className="exhibit-heading"><p>COLORING</p><h2 id="gallery-nurie">塗り絵</h2><span>好きな色で塗ってみてください。</span></div>
     <ul className="gallery-list">
       {designs.map(design => <li key={design.id}>
         <img src={`${base}nurie-${design.id}-thumb.jpg`} alt={design.alt} width="640" height="640" loading="lazy" />
@@ -34,6 +37,7 @@ export default function GalleryRoom({ onHome }: { onHome: () => void }) {
       </li>)}
     </ul>
     <p className="gallery-all"><a href={`${base}nurie-all.pdf`} target="_blank" rel="noreferrer">3つまとめたPDF（3ページ）をひらく</a></p>
+    </section>
     <div className="creator-bottom"><button type="button" className="back-button" onClick={onHome}>館内マップへ戻る</button></div>
   </section>
 }

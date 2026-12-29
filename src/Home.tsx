@@ -71,7 +71,7 @@ export default function Home({ heading, logo, tour, onEnter, onCreator, onGaller
         <li>
           <button type="button" className="map-creator" onClick={onGallery}>
             <img src={`${tour}../gallery/nurie-1-thumb.jpg`} alt="" draggable={false} />
-            <span><strong>ギャラリー</strong><small>塗り絵の図案</small></span>
+            <span><strong>ギャラリー</strong><small>図案ダウンロード</small></span>
           </button>
         </li>
         {COMING.map(name => <li key={name}><span className="map-label">{name}</span><small>準備中</small></li>)}
