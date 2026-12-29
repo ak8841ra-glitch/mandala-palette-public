@@ -9,6 +9,13 @@ const designs = [
   { id: 3, level: 'じっくり', note: '小さな花がたくさん。時間をかけて塗りたい人に。', alt: '小さな花の輪と細かい花びらを重ねた塗り絵の図案' },
 ] as const
 
+// Opening a PDF in a new tab strands people on phones: the new tab has no way back, and an app added
+// to the home screen shows the PDF with no back button at all. So a browser opens it in the same tab
+// (the back button returns here), and the home-screen app downloads it instead of leaving the app.
+const standalone = () => (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches)
+  || (navigator as Navigator & { standalone?: boolean }).standalone === true
+const pdfLink = (file: string, name: string) => standalone() ? { href: base + file, download: name } : { href: base + file }
+
 export default function GalleryRoom({ onHome }: { onHome: () => void }) {
   return <section className="gallery-room" aria-labelledby="gallery-title">
     <nav className="creator-nav" aria-label="ギャラリー">
@@ -30,13 +37,13 @@ export default function GalleryRoom({ onHome }: { onHome: () => void }) {
           <p className="gallery-level">{design.level}</p>
           <p className="gallery-note">{design.note}</p>
           <div className="gallery-actions">
-            <a className="button-primary" href={`${base}nurie-${design.id}.pdf`} target="_blank" rel="noreferrer">印刷用PDFをひらく</a>
+            <a className="button-primary" {...pdfLink(`nurie-${design.id}.pdf`, `mandala-nurie-${design.id}.pdf`)}>印刷用PDFをひらく</a>
             <a className="gallery-secondary" href={`${base}nurie-${design.id}.png`} download={`mandala-nurie-${design.id}.png`}>画像を保存</a>
           </div>
         </div>
       </li>)}
     </ul>
-    <p className="gallery-all"><a href={`${base}nurie-all.pdf`} target="_blank" rel="noreferrer">3つまとめたPDF（3ページ）をひらく</a></p>
+    <p className="gallery-all"><a {...pdfLink('nurie-all.pdf', 'mandala-nurie-all.pdf')}>3つまとめたPDF（3ページ）をひらく</a></p>
     </section>
     <div className="creator-bottom"><button type="button" className="back-button" onClick={onHome}>館内マップへ戻る</button></div>
   </section>
