@@ -471,3 +471,20 @@ a { color: var(--ink); text-underline-offset: 3px; }
 .maker-print-actions > .hint { margin: 0 0 6px; }
 .maker-print-actions > .hint:last-child { margin: 6px 0 0; }
 .maker-print-actions .image-export-actions button { padding-inline: 12px; font-size: 13px; }
+
+/* Gallery: coloring pages to print or save */
+.gallery-room { margin: 4px auto 48px; }
+.gallery-intro { max-width: 650px; margin: 0 auto 36px; text-align: center; }
+.gallery-intro h1 { margin: 0 0 14px; font-size: clamp(30px, 5vw, 42px); }
+.gallery-intro p { color: var(--ink-soft); font-size: 14px; line-height: 1.9; }
+.gallery-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
+.gallery-list li { display: flex; flex-direction: column; gap: 14px; padding: 14px; border: 1px solid var(--line); background: var(--surface); }
+.gallery-list img { width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; background: #fff; }
+.gallery-level { margin: 0 0 4px; font-family: var(--font-display); font-size: 18px; letter-spacing: .08em; }
+.gallery-note { margin: 0 0 14px; color: var(--ink-soft); font-size: 13px; line-height: 1.8; }
+.gallery-actions { display: flex; flex-direction: column; gap: 8px; }
+.gallery-actions a { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 14px; border-radius: 6px; font-size: 14px; text-decoration: none; }
+.gallery-actions .button-primary { border: 1px solid var(--ink); }
+.gallery-secondary { border: 1px solid var(--line-strong); color: var(--ink); background: transparent; }
+.gallery-all { margin: 28px 0 0; text-align: center; font-size: 13px; }
+.gallery-all a { color: var(--ink-soft); }

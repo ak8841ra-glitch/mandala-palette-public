@@ -18,11 +18,12 @@ import type { PlacedCard } from './MandalaField'
 import { GUIDES, THEMES, emptyComparison, emptyNotes, normalizeComparison } from './guide'
 import type { Comparison, Guide, Notes, Theme } from './guide'
 import CreatorRoom from './CreatorRoom'
+import GalleryRoom from './GalleryRoom'
 
 const artwork = `${import.meta.env.BASE_URL}assets/field-mandala.svg`
 const logo = `${import.meta.env.BASE_URL}assets/logo-palette.jpg`
 
-type Screen = 'home' | 'theme' | 'pick' | 'field' | 'reflection' | 'make' | 'creator'
+type Screen = 'home' | 'theme' | 'pick' | 'field' | 'reflection' | 'make' | 'creator' | 'gallery'
 const SCREENS: readonly Screen[] = ['home', 'theme', 'pick', 'field', 'reflection', 'make']
 
 // The draft lives only in this browser, so an interrupted session can resume after a reload.
@@ -56,12 +57,12 @@ function ring(count: number, index: number) {
 
 export default function App() {
   const [draft] = useState(loadDraft)
-  const [screen, setScreen] = useState<Screen>(() => window.location.hash === '#creator' ? 'creator' : 'home')
+  const [screen, setScreen] = useState<Screen>(() => window.location.hash === '#creator' ? 'creator' : window.location.hash === '#gallery' ? 'gallery' : 'home')
   // Drafts from older versions may name screens that no longer exist.
   const [resumeScreen, setResumeScreen] = useState<Screen | null>(draft.screen && draft.screen !== 'home'
     ? SCREENS.includes(draft.screen) ? draft.screen : draft.cards?.length ? 'field' : 'pick' : null)
   function goHome() {
-    if (screen !== 'home' && screen !== 'creator') setResumeScreen(screen)
+    if (screen !== 'home' && screen !== 'creator' && screen !== 'gallery') setResumeScreen(screen)
     setScreen('home')
   }
   const [theme, setTheme] = useState<Theme | null>(() => THEMES.find(item => item.id === draft.themeId)
@@ -174,12 +175,12 @@ export default function App() {
   }, [screen])
 
   useEffect(() => {
-    const next = screen === 'creator' ? '#creator' : window.location.hash === '#creator' ? '' : window.location.hash
+    const next = screen === 'creator' ? '#creator' : screen === 'gallery' ? '#gallery' : ['#creator', '#gallery'].includes(window.location.hash) ? '' : window.location.hash
     if (next !== window.location.hash) history.replaceState(null, '', `${location.pathname}${location.search}${next}`)
   }, [screen])
 
   function writeDraft(nextMaker: Maker, nextPresets: Preset[], nextShelf: MakerShelfState, nextScreen?: Screen) {
-    const savedScreen = nextScreen ?? (screen === 'creator' || screen === 'home' ? resumeScreen ?? 'home' : screen)
+    const savedScreen = nextScreen ?? (screen === 'creator' || screen === 'gallery' || screen === 'home' ? resumeScreen ?? 'home' : screen)
     const saved: Draft = { screen: savedScreen, themeId: theme?.id ?? null, themeLabel: theme?.id === 'custom' ? theme.label : undefined,
       guide, cards, picked, open, notes, showWords, maker: nextMaker, makerPresets: nextPresets, makerShelf: nextShelf, comparison }
     try {
@@ -243,7 +244,7 @@ export default function App() {
     <main className="page">
       <header><button type="button" className="brand brand-home" aria-label="曼荼羅palette：トップへ戻る" onClick={goHome}>曼荼羅<span>palette</span></button></header>
       {screen === 'reflection' && shelfError && <p role="alert" className="maker-shelf-error">{shelfError}</p>}
-      {screen === 'home' ? <Home heading={heading} logo={logo} tour={`${import.meta.env.BASE_URL}assets/tour/`} onEnter={enter} onCreator={() => setScreen('creator')}
+      {screen === 'home' ? <Home heading={heading} logo={logo} tour={`${import.meta.env.BASE_URL}assets/tour/`} onEnter={enter} onCreator={() => setScreen('creator')} onGallery={() => setScreen('gallery')}
         notice={confirmFresh ? <div className="confirm-fresh" role="alertdialog" aria-labelledby="confirm-fresh-text">
           <p id="confirm-fresh-text" className="lead">前回の途中の作品があります。</p>
           <p className="hint">はじめからにすると、途中の作品は消えます。</p>
@@ -256,6 +257,7 @@ export default function App() {
           前回のつづきから<span aria-hidden="true">→</span>
         </button>} />
       : screen === 'creator' ? <CreatorRoom onHome={goHome} />
+      : screen === 'gallery' ? <GalleryRoom onHome={goHome} />
       : screen === 'reflection' ? <Reflection cards={cards} artwork={artwork} guide={guide} comparison={comparison} theme={theme} notes={notes} onNotes={setNotes} showWords={showWords} onShowWords={setShowWords} onBack={() => setScreen('field')} onHome={goHome}
         onMake={() => startMakerWithPresets(presetsFrom(cards))} /> : screen === 'make'
         ? <MandalaMaker key={workRevision} maker={maker} onMaker={applyMaker} presets={presets} shuffle={shuffle}

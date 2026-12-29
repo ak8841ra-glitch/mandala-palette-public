@@ -14,13 +14,13 @@ const ROOMS: readonly Room[] = [
   { id: 'make', name: ['曼荼羅アートを', 'つくる'], description: ['好きな色と模様を選んで、', '自分だけの一枚に。'], images: ['make-cover.jpg', 'make-1.jpg', 'make-2.jpg', 'make-3.jpg'] },
 ]
 // New areas are added here, past the open rooms.
-const COMING = ['ギャラリー'] as const
+const COMING: readonly string[] = []
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export default function Home({ heading, logo, tour, onEnter, onCreator, notice }: {
+export default function Home({ heading, logo, tour, onEnter, onCreator, onGallery, notice }: {
   heading: Ref<HTMLHeadingElement>; logo: string; tour: string
-  onEnter: (room: RoomId) => void; onCreator: () => void; notice: ReactNode
+  onEnter: (room: RoomId) => void; onCreator: () => void; onGallery: () => void; notice: ReactNode
 }) {
   // One clock for both rooms; the second room runs half a beat behind so they don't change together.
   const [tick, setTick] = useState(0)
@@ -66,6 +66,12 @@ export default function Home({ heading, logo, tour, onEnter, onCreator, notice }
           <button type="button" className="map-creator" onClick={onCreator}>
             <img src={`${tour}../creator/asuka-icon.png`} alt="" draggable={false} />
             <span><strong>つくったひと</strong><small>作者の展示室</small></span>
+          </button>
+        </li>
+        <li>
+          <button type="button" className="map-creator" onClick={onGallery}>
+            <img src={`${tour}../gallery/nurie-1-thumb.jpg`} alt="" draggable={false} />
+            <span><strong>ギャラリー</strong><small>塗り絵の図案</small></span>
           </button>
         </li>
         {COMING.map(name => <li key={name}><span className="map-label">{name}</span><small>準備中</small></li>)}

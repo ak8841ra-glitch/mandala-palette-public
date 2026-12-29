@@ -1,0 +1,39 @@
+// The gallery: coloring pages drawn in the atelier, free to print or save.
+// Each page comes as a one-page A4 PDF (19 cm square, ready to print) and as a full-size image.
+const base = `${import.meta.env.BASE_URL}assets/gallery/`
+
+const designs = [
+  { id: 2, level: 'かんたん', note: '大きな円が重なった、広めの形。さっと塗れます。', alt: '大きな円が重なり、丸としずくを散らした塗り絵の図案' },
+  { id: 1, level: 'ふつう', note: 'しずく・ハス・葉っぱの輪。ほどよい大きさのパーツです。', alt: 'しずくとハスの花と葉っぱの輪を重ねた塗り絵の図案' },
+  { id: 3, level: 'じっくり', note: '小さな花がたくさん。時間をかけて塗りたい人に。', alt: '小さな花の輪と細かい花びらを重ねた塗り絵の図案' },
+] as const
+
+export default function GalleryRoom({ onHome }: { onHome: () => void }) {
+  return <section className="gallery-room" aria-labelledby="gallery-title">
+    <nav className="creator-nav" aria-label="ギャラリー">
+      <button type="button" className="back-button" onClick={onHome}>← 館内マップへ戻る</button>
+      <span>ギャラリー</span>
+    </nav>
+    <div className="gallery-intro">
+      <p className="exhibit-number">GALLERY</p>
+      <h1 id="gallery-title">塗り絵の図案</h1>
+      <p>曼荼羅paletteのアトリエでつくった線画です。<br />印刷して、好きな色で塗ってみてください。</p>
+      <p className="hint">PDFはA4・19cm四方。家のプリンターで、そのまま印刷できます。</p>
+    </div>
+    <ul className="gallery-list">
+      {designs.map(design => <li key={design.id}>
+        <img src={`${base}nurie-${design.id}-thumb.jpg`} alt={design.alt} width="640" height="640" loading="lazy" />
+        <div>
+          <p className="gallery-level">{design.level}</p>
+          <p className="gallery-note">{design.note}</p>
+          <div className="gallery-actions">
+            <a className="button-primary" href={`${base}nurie-${design.id}.pdf`} target="_blank" rel="noreferrer">印刷用PDFをひらく</a>
+            <a className="gallery-secondary" href={`${base}nurie-${design.id}.png`} download={`mandala-nurie-${design.id}.png`}>画像を保存</a>
+          </div>
+        </div>
+      </li>)}
+    </ul>
+    <p className="gallery-all"><a href={`${base}nurie-all.pdf`} target="_blank" rel="noreferrer">3つまとめたPDF（3ページ）をひらく</a></p>
+    <div className="creator-bottom"><button type="button" className="back-button" onClick={onHome}>館内マップへ戻る</button></div>
+  </section>
+}
