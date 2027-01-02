@@ -17,9 +17,9 @@ const groups = [
   {
     key: 'nazori', label: 'TRACING', title: 'なぞり描き', lead: 'ペンで線をなぞって、すき間に好きな模様を描き足してみてください。濃い色の円は、なぞらずにそのまま使えます。', kind: 'なぞり描き',
     designs: [
-      { id: 1, level: 'かんたん', note: 'ハスの花びら。線をなぞるだけでも、形になります。', alt: 'ハスの花びらを重ね、しずくを散らしたなぞり描きの図案' },
-      { id: 2, level: 'ふつう', note: '薄い花びらの輪と、模様を描き足せる帯があります。', alt: '薄い色の花びらの輪と、細い帯を重ねたなぞり描きの図案' },
-      { id: 3, level: 'じっくり', note: '下書きの円だけ。どんな模様にするかは、あなたしだい。', alt: '重なった円の下書き線と、2本の太い円だけのなぞり描きの図案' },
+      { id: 1, level: 'ハスの花', note: '花びらが重なったハスの図案。太い線も細い線も、好きなところをなぞって。', alt: 'ハスの花びらを重ね、しずくを散らしたなぞり描きの図案' },
+      { id: 2, level: 'いろんな形', note: 'しずく・うず巻き・花びら。いろんな形の線と、模様を描き足せる帯があります。', alt: '薄い色の花びらの輪と、細い帯を重ねたなぞり描きの図案' },
+      { id: 3, level: '自由に描く', note: '下書きの円だけ。どんな模様にするかは、あなたしだい。', alt: '重なった円の下書き線と、2本の太い円だけのなぞり描きの図案' },
       { id: 4, level: '花びらの練習', note: '花びらをたくさん描きたい人に。本物の花も左右対称ではないので、形がそろわなくても大丈夫。', alt: '3つの輪に薄い色の花びらが並んだ、花びらの練習用の図案' },
     ],
   },
@@ -69,7 +69,7 @@ function PrintView({ design, onClose }: { design: Design; onClose: () => void })
   return <section className="gallery-print" aria-labelledby="gallery-print-title">
     <div className="gallery-print-inner">
       <button type="button" className="back-button" onClick={onClose}>← 図案の一覧へ戻る</button>
-      <h2 id="gallery-print-title">{design.group.kind}・{design.level}の図案</h2>
+      <h2 id="gallery-print-title">{design.group.kind}・{design.level}</h2>
       <img src={png} alt={design.alt} width="2000" height="2000" />
       <div className="gallery-actions">
         <button type="button" className="button-primary" onClick={() => saveFile(files.pdf, pdf, `mandala-${name}.pdf`)}>PDFで印刷・保存</button>
