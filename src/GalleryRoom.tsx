@@ -1,16 +1,31 @@
 import { useEffect, useState } from 'react'
 
 // The gallery: line-art designs drawn in the atelier, free to print or save.
-// Grouped by use (coloring now; tracing pages can join as another group).
+// Grouped by use: coloring pages and tracing pages.
 // Each page comes as a one-page A4 PDF (19 cm square, ready to print) and as a full-size image.
 const base = `${import.meta.env.BASE_URL}assets/gallery/`
 
-const designs = [
-  { id: 2, level: 'かんたん', note: '大きな円が重なった、広めの形。さっと塗れます。', alt: '大きな円が重なり、丸としずくを散らした塗り絵の図案' },
-  { id: 1, level: 'ふつう', note: 'しずく・ハス・葉っぱの輪。ほどよい大きさのパーツです。', alt: 'しずくとハスの花と葉っぱの輪を重ねた塗り絵の図案' },
-  { id: 3, level: 'じっくり', note: '小さな花がたくさん。時間をかけて塗りたい人に。', alt: '小さな花の輪と細かい花びらを重ねた塗り絵の図案' },
+const groups = [
+  {
+    key: 'nurie', label: 'COLORING', title: '塗り絵', lead: '好きな色で塗ってみてください。', kind: '塗り絵',
+    designs: [
+      { id: 2, level: 'かんたん', note: '大きな円が重なった、広めの形。さっと塗れます。', alt: '大きな円が重なり、丸としずくを散らした塗り絵の図案' },
+      { id: 1, level: 'ふつう', note: 'しずく・ハス・葉っぱの輪。ほどよい大きさのパーツです。', alt: 'しずくとハスの花と葉っぱの輪を重ねた塗り絵の図案' },
+      { id: 3, level: 'じっくり', note: '小さな花がたくさん。時間をかけて塗りたい人に。', alt: '小さな花の輪と細かい花びらを重ねた塗り絵の図案' },
+    ],
+  },
+  {
+    key: 'nazori', label: 'TRACING', title: 'なぞり描き', lead: 'ペンで線をなぞって、すき間に好きな模様を描き足してみてください。', kind: 'なぞり描き',
+    designs: [
+      { id: 1, level: 'かんたん', note: 'ハスの花びら。線をなぞるだけでも、形になります。', alt: 'ハスの花びらを重ね、しずくを散らしたなぞり描きの図案' },
+      { id: 2, level: 'ふつう', note: '薄い花びらの輪と、模様を描き足せる帯があります。', alt: '薄い色の花びらの輪と、細い帯を重ねたなぞり描きの図案' },
+      { id: 3, level: 'じっくり', note: '下書きの円だけ。どんな模様にするかは、あなたしだい。', alt: '重なった円の下書き線と、2本の太い円だけのなぞり描きの図案' },
+    ],
+  },
 ] as const
-type Design = typeof designs[number]
+type Group = typeof groups[number]
+type Design = Group['designs'][number] & { group: Group }
+
 
 // People never leave the site to print or save: following a link to a PDF strands them on phones
 // (a new tab has no way back, and the home-screen app has no back button at all).
@@ -37,8 +52,9 @@ async function saveFile(blob: Blob | undefined, url: string, name: string) {
 }
 
 function PrintView({ design, onClose }: { design: Design; onClose: () => void }) {
-  const pdf = `${base}nurie-${design.id}.pdf`
-  const png = `${base}nurie-${design.id}.png`
+  const name = `${design.group.key}-${design.id}`
+  const pdf = `${base}${name}.pdf`
+  const png = `${base}${name}.png`
   const [files, setFiles] = useState<{ pdf?: Blob; png?: Blob }>({})
   useEffect(() => {
     let live = true
@@ -52,11 +68,11 @@ function PrintView({ design, onClose }: { design: Design; onClose: () => void })
   return <section className="gallery-print" aria-labelledby="gallery-print-title">
     <div className="gallery-print-inner">
       <button type="button" className="back-button" onClick={onClose}>← 図案の一覧へ戻る</button>
-      <h2 id="gallery-print-title">{design.level}の図案</h2>
+      <h2 id="gallery-print-title">{design.group.kind}・{design.level}の図案</h2>
       <img src={png} alt={design.alt} width="2000" height="2000" />
       <div className="gallery-actions">
-        <button type="button" className="button-primary" onClick={() => saveFile(files.pdf, pdf, `mandala-nurie-${design.id}.pdf`)}>PDFで印刷・保存</button>
-        <button type="button" className="gallery-secondary" onClick={() => saveFile(files.png, png, `mandala-nurie-${design.id}.png`)}>画像を保存</button>
+        <button type="button" className="button-primary" onClick={() => saveFile(files.pdf, pdf, `mandala-${name}.pdf`)}>PDFで印刷・保存</button>
+        <button type="button" className="gallery-secondary" onClick={() => saveFile(files.png, png, `mandala-${name}.png`)}>画像を保存</button>
       </div>
       <p className="hint">スマホでは、開いたメニューの「プリント」から印刷できます。<br />A4の紙に19cm四方で出ます。</p>
     </div>
@@ -78,21 +94,21 @@ export default function GalleryRoom({ onHome }: { onHome: () => void }) {
       <p>曼荼羅paletteのアトリエでつくった線画です。<br />印刷やダウンロードをして、自由に使ってください。</p>
       <p className="hint">A4の紙に19cm四方。家のプリンターで、そのまま印刷できます。</p>
     </div>
-    <section className="gallery-group" aria-labelledby="gallery-nurie">
-    <div className="exhibit-heading"><p>COLORING</p><h2 id="gallery-nurie">塗り絵</h2><span>好きな色で塗ってみてください。</span></div>
-    <ul className="gallery-list">
-      {designs.map(design => <li key={design.id}>
-        <img src={`${base}nurie-${design.id}-thumb.jpg`} alt={design.alt} width="640" height="640" loading="lazy" />
-        <div>
-          <p className="gallery-level">{design.level}</p>
-          <p className="gallery-note">{design.note}</p>
-          <div className="gallery-actions">
-            <button type="button" className="button-primary" onClick={() => setOpen(design)}>印刷・保存する</button>
+    {groups.map(group => <section key={group.key} className="gallery-group" aria-labelledby={`gallery-${group.key}`}>
+      <div className="exhibit-heading"><p>{group.label}</p><h2 id={`gallery-${group.key}`}>{group.title}</h2><span>{group.lead}</span></div>
+      <ul className="gallery-list">
+        {group.designs.map(design => <li key={design.id}>
+          <img src={`${base}${group.key}-${design.id}-thumb.jpg`} alt={design.alt} width="640" height="640" loading="lazy" />
+          <div>
+            <p className="gallery-level">{design.level}</p>
+            <p className="gallery-note">{design.note}</p>
+            <div className="gallery-actions">
+              <button type="button" className="button-primary" onClick={() => setOpen({ ...design, group })}>印刷・保存する</button>
+            </div>
           </div>
-        </div>
-      </li>)}
-    </ul>
-    </section>
+        </li>)}
+      </ul>
+    </section>)}
     <div className="creator-bottom"><button type="button" className="back-button" onClick={onHome}>館内マップへ戻る</button></div>
   </section>
 }

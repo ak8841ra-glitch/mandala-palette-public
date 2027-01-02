@@ -495,3 +495,4 @@ a { color: var(--ink); text-underline-offset: 3px; }
 .gallery-print-inner .back-button { display: block; margin-bottom: 8px; }
 .gallery-print-inner h2 { margin: 8px 0 18px; font-size: 22px; }
 .gallery-print-inner img { width: 100%; height: auto; margin-bottom: 18px; background: #fff; border: 1px solid var(--line); }
+.gallery-group + .gallery-group { margin-top: 56px; }
